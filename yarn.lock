@@ -20,7 +20,7 @@ __metadata:
 
 "@akylas/nativescript-app-tools@file:tools::locator=root-workspace-0b6124%40workspace%3A.":
   version: 1.0.0
-  resolution: "@akylas/nativescript-app-tools@file:tools#tools::hash=b6114f&locator=root-workspace-0b6124%40workspace%3A."
+  resolution: "@akylas/nativescript-app-tools@file:tools#tools::hash=cff851&locator=root-workspace-0b6124%40workspace%3A."
   dependencies:
     "@dotenvx/dotenvx": "npm:1.51.4"
     "@nativescript-community/fontmin": "npm:0.9.11"
@@ -74,7 +74,7 @@ __metadata:
     typescript: "npm:5.9.3"
     typescript-eslint: "npm:8.53.0"
     webpack-bundle-analyzer: "npm:4.10.2"
-  checksum: 10/92ee5e4a1833091840e51189fa4d9a47571867d93664d1c8507f0c377df77c367522e42de0bcd1159292cd0b95dbe368523384714a46026072d6410a1e5b959a
+  checksum: 10/19174c8b7c23c7a4370804d8112ad90f253bcad2b9c71b43df4bad509124bd728a4a9540142ce63450908430a6392fcf24d0bb3a372bfa846c0513455f3c2b62
   languageName: node
   linkType: hard
 
