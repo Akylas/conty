@@ -28,6 +28,7 @@ module.exports = (env, params = {}) => {
             env[k] = true;
         }
     });
+    env.commonjs = true;
     if (env.adhoc_sentry) {
         env = Object.assign(
             {},
@@ -419,7 +420,7 @@ module.exports = (env, params = {}) => {
 
     config.plugins.unshift(
         new webpack.ProvidePlugin({
-            svN: '~/svelteNamespace'
+            svN: '@shared/svelteNamespace'
         })
     );
 
@@ -431,27 +432,16 @@ module.exports = (env, params = {}) => {
             clearTimeout: [require.resolve(coreModulesPackageName + '/timer/index.' + platform), 'clearTimeout'],
             setInterval: [require.resolve(coreModulesPackageName + '/timer/index.' + platform), 'setInterval'],
             clearInterval: [require.resolve(coreModulesPackageName + '/timer/index.' + platform), 'clearInterval'],
-            // FormData: [require.resolve(coreModulesPackageName + '/polyfills/formdata'), 'FormData'],
             requestAnimationFrame: [require.resolve(coreModulesPackageName + '/animation-frame'), 'requestAnimationFrame'],
             cancelAnimationFrame: [require.resolve(coreModulesPackageName + '/animation-frame'), 'cancelAnimationFrame']
         })
     );
     config.plugins.push(new webpack.ContextReplacementPlugin(/dayjs[\/\\]locale$/, new RegExp(`(${supportedLocales.map((l) => l.replace('_', '-').toLowerCase()).join('|')}).\js`)));
 
-    config.externalsPresets = { node: false };
-    config.resolve.fallback = config.resolve.fallback || {};
-    // config.resolve.fallback.timers = require.resolve('timers/');
-    config.resolve.fallback.stream = false;
-    config.resolve.fallback.timers = false;
-    config.resolve.fallback.buffer = false;
-    config.resolve.fallback.util = false;
-    config.resolve.fallback.path = false;
-    config.resolve.fallback.crypto = false;
-    config.resolve.fallback.fs = false;
-    config.resolve.fallback.assert = false;
-    config.resolve.fallback.tty = false;
-    config.resolve.fallback.os = false;
-    config.optimization.splitChunks.cacheGroups.defaultVendor.test = function (module) {
+    // cache group is named `defaultVendor` in the commonjs base config, `vendor` in the esm one
+    const cacheGroups = config.optimization.splitChunks.cacheGroups;
+    const vendorCacheGroup = cacheGroups.defaultVendor || cacheGroups.vendor;
+    vendorCacheGroup.test = function (module) {
         const absPath = module.resource;
         if (absPath) {
             const relativePath = relative(projectRoot, absPath);
@@ -578,9 +568,10 @@ module.exports = (env, params = {}) => {
     }
 
     if (hiddenSourceMap || sourceMap) {
-        if (!!sentry && !!uploadSentry) {
-            config.devtool = false;
-            config.devtool = 'source-map';
+        if (!!sentry) {
+            // in production maps are only emitted by the plugin below, outside the app bundle: devtool would
+            // add a copy next to each chunk. Dev keeps it, the CLI uses those maps for device logs.
+            config.devtool = production ? false : 'source-map';
             config.plugins.push(
                 new webpack.SourceMapDevToolPlugin({
                     // moduleFilenameTemplate:  'webpack://[namespace]/[resource-path]?[loaders]',
@@ -597,7 +588,7 @@ module.exports = (env, params = {}) => {
                     project: process.env.SENTRY_PROJECT,
                     authToken: process.env.SENTRY_AUTH_TOKEN,
                     release: {
-                        name: `${appId}@${appVersion}+${buildNumber}`,
+                        name: `${appId}@${platform}${isAndroid ? (playStoreBuild ? '.playstore' : '.fdroid') : ''}@${appVersion}+${buildNumber}`,
                         dist: `${buildNumber}.${platform}${isAndroid ? (playStoreBuild ? '.playstore' : '.fdroid') : ''}`,
                         setCommits: {
                             auto: true,
@@ -607,9 +598,7 @@ module.exports = (env, params = {}) => {
                         create: true,
                         cleanArtifacts: true
                     },
-                    // debug: true,
                     sourcemaps: {
-                        // assets: './**/*.nonexistent'
                         rewriteSources: (source, map) => source.replace('webpack:///', 'webpack://'),
                         ignore: ['tns-java-classes', 'hot-update'],
                         assets: [join(dist, '**/*.js'), join(dist, process.env.SOURCEMAP_REL_DIR, '*.map')]
@@ -624,9 +613,20 @@ module.exports = (env, params = {}) => {
     }
     config.externalsPresets = { node: false };
     config.resolve.fallback = config.resolve.fallback || {};
+    // config.resolve.fallback.timers = require.resolve('timers/');
+    config.resolve.fallback.stream = false;
+    config.resolve.fallback.timers = false;
+    config.resolve.fallback.buffer = false;
+    config.resolve.fallback.util = false;
+    config.resolve.fallback.path = false;
+    config.resolve.fallback.crypto = false;
+    config.resolve.fallback.fs = false;
+    config.resolve.fallback.assert = false;
+    config.resolve.fallback.tty = false;
+    config.resolve.fallback.os = false;
     config.optimization.minimize = uglify !== undefined ? !!uglify : production;
     const isAnySourceMapEnabled = !!sourceMap || !!hiddenSourceMap || !!inlineSourceMap;
-    const actual_keep_classnames_functionnames = keep_classnames_functionnames;
+    const actual_keep_classnames_functionnames = keep_classnames_functionnames || platform !== 'android';
     config.optimization.usedExports = true;
     config.optimization.minimizer = [
         new TerserPlugin({
@@ -643,8 +643,9 @@ module.exports = (env, params = {}) => {
                 },
                 mangle: {
                     properties: {
-                        reserved: ['__metadata'],
-                        regex: /^(m[A-Z])/
+                        // webpack mangleExports emits 2-char export names like `mR`: they must not match
+                        reserved: ['__metadata', 'mFontInternal', 'mNeedsFontUpdate'],
+                        regex: /^m[A-Z][A-Za-z0-9_$]{3,}/
                     }
                 },
                 compress: {
@@ -659,5 +660,28 @@ module.exports = (env, params = {}) => {
             }
         })
     ];
+    // webpack >= 5.112: worker entries are async entrypoints, so the library plugin never flags their exports as used and
+    // `ModuleLibraryPlugin.renderStartup` crashes (`getUsedName()` returns false) on a worker with `export default`.
+    config.plugins.push({
+        apply(compiler) {
+            compiler.hooks.thisCompilation.tap('WorkerEntryExportsUsed', (compilation) => {
+                compilation.hooks.optimizeDependencies.tap({ name: 'WorkerEntryExportsUsed', stage: 1 }, () => {
+                    const { moduleGraph } = compilation;
+                    for (const module of compilation.modules) {
+                        for (const block of module.blocks) {
+                            const entryOptions = block.groupOptions && block.groupOptions.entryOptions;
+                            if (!entryOptions || !entryOptions.worker) {
+                                continue;
+                            }
+                            const workerModule = moduleGraph.getModule(block.dependencies[0]);
+                            if (workerModule) {
+                                moduleGraph.getExportsInfo(workerModule).setUsedInUnknownWay(entryOptions.runtime);
+                            }
+                        }
+                    }
+                });
+            });
+        }
+    });
     return [require('./rmuhInjection/webpack.config.js')({ ...env }, params), config];
 };
