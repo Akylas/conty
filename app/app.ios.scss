@@ -45,3 +45,10 @@ card {
 textfield[variant=none] {
     padding:0;
 }
+
+// the glass capsule is the surface of the player controls, side buttons stay flat on it
+.playerSideButton {
+    background-color: transparent;
+    color: var(--colorOnSurface);
+    ripple-color: var(--colorOnSurface);
+}

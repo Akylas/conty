@@ -22,6 +22,7 @@
     import { getRealPath, restartApp } from '~/utils';
     import {
         DEFAULT_DRAW_FOLDERS_BACKGROUND,
+        DEFAULT_EPISODIC_COVER_FILL,
         DEFAULT_FORCE_LONG_PRESS_VOLUME_WHEN_NOT_PLAYING,
         DEFAULT_HANDLE_VOLUME_BUTTONS,
         DEFAULT_INVERSE_IMAGES,
@@ -30,6 +31,7 @@
         DEFAULT_SHOW_SHUTDOWN_IN_NOTIF,
         RMUH_URL,
         SETTINGS_DRAW_FOLDERS_BACKGROUND,
+        SETTINGS_EPISODIC_COVER_FILL,
         SETTINGS_FORCE_LONG_PRESS_VOLUME_WHEN_NOT_PLAYING,
         SETTINGS_HANDLE_VOLUME_BUTTONS,
         SETTINGS_INVERSE_IMAGES,
@@ -300,6 +302,13 @@
                     title: lc('podcast_mode'),
                     description: lc('podcast_mode_desc'),
                     value: ApplicationSettings.getBoolean(SETTINGS_PODCAST_MODE, DEFAULT_PODCAST_MODE)
+                },
+                {
+                    type: 'switch',
+                    id: SETTINGS_EPISODIC_COVER_FILL,
+                    title: lc('episodic_cover_fill'),
+                    description: lc('episodic_cover_fill_desc'),
+                    value: ApplicationSettings.getBoolean(SETTINGS_EPISODIC_COVER_FILL, DEFAULT_EPISODIC_COVER_FILL)
                 }
             ]
                 .concat(

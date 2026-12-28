@@ -4,7 +4,16 @@ import { getCurrentFontScale } from '@nativescript/core/accessibility/font-scale
 import { get, writable } from 'svelte/store';
 import { ColorThemes, getRealTheme, theme } from './helpers/theme';
 import { SDK_VERSION, layout } from '@nativescript/core/utils';
-import { DEFAULT_COLOR_THEME, DEFAULT_DRAW_FOLDERS_BACKGROUND, DEFAULT_PODCAST_MODE, SETTINGS_COLOR_THEME, SETTINGS_DRAW_FOLDERS_BACKGROUND, SETTINGS_PODCAST_MODE } from './utils/constants';
+import {
+    DEFAULT_COLOR_THEME,
+    DEFAULT_DRAW_FOLDERS_BACKGROUND,
+    DEFAULT_EPISODIC_COVER_FILL,
+    DEFAULT_PODCAST_MODE,
+    SETTINGS_COLOR_THEME,
+    SETTINGS_DRAW_FOLDERS_BACKGROUND,
+    SETTINGS_EPISODIC_COVER_FILL,
+    SETTINGS_PODCAST_MODE
+} from './utils/constants';
 import { start as startThemeHelper, useDynamicColors } from '~/helpers/theme';
 import { AppUtilsAndroid } from '@akylas/nativescript-app-utils';
 import { prefs } from './services/preferences';
@@ -82,6 +91,14 @@ prefs.on(`key:${SETTINGS_PODCAST_MODE}`, () => {
     globalObservable.notify({ eventName: SETTINGS_PODCAST_MODE, data: get(podcastMode) });
 });
 export const onPodcastModeChanged = createGlobalEventListener(SETTINGS_PODCAST_MODE);
+
+/** podcast/audiobook covers fill their frame (cropped) instead of fitting inside */
+export const episodicCoverFill = writable(ApplicationSettings.getBoolean(SETTINGS_EPISODIC_COVER_FILL, DEFAULT_EPISODIC_COVER_FILL));
+prefs.on(`key:${SETTINGS_EPISODIC_COVER_FILL}`, () => {
+    episodicCoverFill.set(ApplicationSettings.getBoolean(SETTINGS_EPISODIC_COVER_FILL));
+    globalObservable.notify({ eventName: SETTINGS_EPISODIC_COVER_FILL, data: get(episodicCoverFill) });
+});
+export const onEpisodicCoverFillChanged = createGlobalEventListener(SETTINGS_EPISODIC_COVER_FILL);
 
 export const orientation = writable(startOrientation);
 export const isLandscape = writable(startingInLandscape);

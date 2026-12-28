@@ -29,6 +29,7 @@
         hideBarPlayer,
         hideLoading,
         onBackButton,
+        playAudiobook,
         playPack,
         playStory,
         promptForFolderName,
@@ -39,7 +40,20 @@
         showPopoverMenu,
         showSettings
     } from '~/utils/ui';
-    import { colors, folderBackgroundColor, fontScale, fonts, onFolderBackgroundColorChanged, onPodcastModeChanged, podcastMode, screenWidthDips, windowInset } from '~/variables';
+    import { getAudiobookResume, onAudiobookResumeChanged } from '~/utils/audiobook';
+    import {
+        colors,
+        episodicCoverFill,
+        folderBackgroundColor,
+        fontScale,
+        fonts,
+        onEpisodicCoverFillChanged,
+        onFolderBackgroundColorChanged,
+        onPodcastModeChanged,
+        podcastMode,
+        screenWidthDips,
+        windowInset
+    } from '~/variables';
 
     import { request } from '@nativescript-community/perms';
     import ActionBarSearch from '@shared/components/ActionBarSearch.svelte';
@@ -569,9 +583,7 @@
             } else if (item.folder) {
                 await goToFolderView(item.folder);
             } else {
-                if ($podcastMode && item.pack.extra?.podcast === true) {
-                    await showAllPodcastStories(item);
-                } else {
+                if (!($podcastMode && (await playAudiobook(item.pack)))) {
                     await playPack(item.pack);
                 }
             }
@@ -579,17 +591,6 @@
             showError(error);
         }
     }, 500);
-    async function podcastButton(item: Item) {
-        try {
-            if ($podcastMode && item.pack.extra?.podcast === true) {
-                await playPack(item.pack);
-            } else {
-                await showAllPodcastStories(item);
-            }
-        } catch (error) {
-            showError(error);
-        }
-    }
     function onGoBack(data) {
         if (editingTitle) {
             if (data) {
@@ -650,7 +651,7 @@
                     const storyHandler = getBGServiceInstance().storyHandler;
                     const currentPack = storyHandler?.getPlayingPack();
                     const selectedPacks = await getSelectedPacks();
-                    if (currentPack && selectedPacks.findIndex((d) => d.id === currentPack.id)) {
+                    if (currentPack && selectedPacks.some((d) => d.id === currentPack.id)) {
                         storyHandler?.stopPlaying();
                     }
                     await importService.deletePacks(selectedPacks);
@@ -694,6 +695,8 @@
     }
     onThemeChanged(refreshCollectionView);
     onPodcastModeChanged(refreshCollectionView);
+    onEpisodicCoverFillChanged(refreshCollectionView);
+    onAudiobookResumeChanged(refreshCollectionView);
     onFolderBackgroundColorChanged(refreshCollectionView);
 
     function getItemImageWidth(viewStyle) {
@@ -757,6 +760,15 @@
         const w = canvas.getWidth();
         const h = canvas.getHeight();
         const dx = 10 + getItemImageWidth(viewStyle) + 10;
+
+        const progress = item.pack.isEpisodic ? getAudiobookResume(item.pack.id)?.progress : 0;
+        if (progress) {
+            const barHeight = 4;
+            textPaint.color = colorTertiaryContainer;
+            canvas.drawRect(0, h - barHeight, w, h, textPaint);
+            textPaint.color = colorOnTertiaryContainer;
+            canvas.drawRect(0, h - barHeight, w * progress, h, textPaint);
+        }
 
         // iconPaint.textSize = h / 2;
 
@@ -1048,7 +1060,7 @@
                         margin={getImageMargin(viewStyle)}
                         rippleColor={colorSurface}
                         src={item.pack.getThumbnail()}
-                        stretch="aspectFit"
+                        stretch={$episodicCoverFill && item.pack.isEpisodic ? 'aspectFill' : 'aspectFit'}
                         width={getItemImageWidth(viewStyle)} />
                     <label class="cardLabel" row={1} text={getItemTitle(item, viewStyle)} verticalAlignment="bottom" visibility={viewStyle === 'card' ? 'visible' : 'hidden'} />
                     <SelectedIndicator horizontalAlignment="left" margin={10} selected={item.selected} />
@@ -1057,8 +1069,8 @@
                         size={40}
                         text="mdi-podcast"
                         verticalAlignment={viewStyle === 'card' ? 'top' : 'bottom'}
-                        visibility={item.pack.extra?.podcast ? 'visible' : 'hidden'}
-                        on:tap={() => podcastButton(item)} />
+                        visibility={item.pack.isEpisodic ? 'visible' : 'hidden'}
+                        on:tap={() => showAllPodcastStories(item)} />
                 </canvasview>
             </Template>
         </collectionView>
