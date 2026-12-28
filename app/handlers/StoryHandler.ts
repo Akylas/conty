@@ -7,6 +7,7 @@ import { Optional } from '@nativescript/core/utils/typescript-utils';
 import { showError } from '@shared/utils/showError';
 import { Pack, Stage, Story } from '~/models/Pack';
 import { PackDeletedEventData, documentsService } from '~/services/documents';
+import { transcriptionService } from '~/services/transcription';
 import { prefs } from '~/services/preferences';
 import { closeApp } from '~/utils';
 import { clearAudiobookResume, saveAudiobookResume } from '~/utils/audiobook';
@@ -424,6 +425,34 @@ export class StoryHandler extends Handler {
         }
     }
     currentStoryAudioIndex = 0;
+    get currentAudioFile(): string | undefined {
+        return this.playingStory?.audioFiles[this.currentStoryAudioIndex];
+    }
+    /** transcribes the audio being played first, then the rest of the chapter, the next chapters of the playlist and finally the earlier ones */
+    private async requestTranscriptions(index: number) {
+        const story = this.playingStory;
+        if (!story) {
+            return;
+        }
+        try {
+            await transcriptionService.request(story.packId, [story.audioFiles[index]], { first: true });
+            await transcriptionService.request(story.packId, story.audioFiles.slice(index + 1));
+            const playlist = this.playlist.slice(0);
+            for (const item of playlist.slice(playlist.findIndex((playlistItem) => playlistItem.story === story) + 1)) {
+                if (item.story) {
+                    await transcriptionService.request(item.story.packId, item.story.audioFiles);
+                }
+            }
+            // the chapters before the one being played come last
+            if (story.pack?.isEpisodic) {
+                for (const chapter of await story.pack.findAllStories(true)) {
+                    await transcriptionService.request(chapter.packId, chapter.audioFiles);
+                }
+            }
+        } catch (error) {
+            console.error('requestTranscriptions', error, error?.stack);
+        }
+    }
     async playAudios({
         audios,
         autoPlay = true,
@@ -447,6 +476,7 @@ export class StoryHandler extends Handler {
                     break;
                 }
                 this.currentStoryAudioIndex = index;
+                this.requestTranscriptions(index);
                 if (index === startIndex) {
                     await this.playAudio({ fileName: audios[index], loop: false, throwErrorUp: true, updatePlayingInfo, seek, autoPlay });
                 } else {

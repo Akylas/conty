@@ -2,7 +2,7 @@
     import { lc } from '@nativescript-community/l';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { Pager } from '@nativescript-community/ui-pager';
-    import { Color, EventData, GridLayout, Image, Page, Screen, View } from '@nativescript/core';
+    import { ApplicationSettings, Color, EventData, GridLayout, Image, Page, Screen, SwipeDirection, View } from '@nativescript/core';
     import { debounce } from '@nativescript/core/utils';
     import { onDestroy, onMount } from 'svelte';
     import { Template } from '@nativescript-community/svelte-native/components';
@@ -31,7 +31,7 @@
     import { onSetup, onUnsetup } from '~/services/BgService.common';
     import { showError } from '@shared/utils/showError';
     import { closeModal } from '@shared/utils/svelte/ui';
-    import { openLink, playStory, showAllPlayablePackStories } from '~/utils/ui';
+    import { openLink, playStory, showAllPlayablePackStories, showSnackMessage } from '~/utils/ui';
     import { colors, coverSharedTransitionTag, fontScale, isLandscape, screenWidthDips, windowInset } from '~/variables';
     import { CanvasView, LayoutAlignment, Paint, StaticLayout } from '@nativescript-community/ui-canvas';
     import { CARD_RATIO } from '~/utils/constants';
@@ -39,7 +39,9 @@
     import { createView } from '@shared/utils/ui';
     import { Label } from '@nativescript-community/ui-label';
     import PlayerSurface from '~/components/player/PlayerSurface.svelte';
+    import LyricsView from '~/components/player/LyricsView.svelte';
     import WavySeekBar from '~/components/player/WavySeekBar.svelte';
+    import { DEFAULT_TRANSCRIPTION, SETTINGS_TRANSCRIPTION } from '~/utils/constants';
 
     const PAGER_PAGE_PADDING = 16;
 
@@ -95,6 +97,10 @@
     let items: Item[] = [];
     let selectedStageIndex = 0;
     let currentTime = 0;
+    // lyrics follow the position inside the audio file being played
+    let audioTime = 0;
+    let audioPath: string;
+    let showLyrics = false;
     let currentStage: Stage;
     let currentImage: any;
     let showReplay = false;
@@ -183,6 +189,8 @@
             currentTime = storyHandler?.playerCurrentTime || 0;
         }
         progress = playingInfo ? (currentTime / (playingInfo.duration || 1)) * 100 : 0;
+        audioTime = storyHandler?.playerCurrentTime || 0;
+        audioPath = story ? storyHandler?.currentAudioFile : undefined;
     }
     function startPlayerInterval() {
         if (!playerStateInterval) {
@@ -257,6 +265,7 @@
         DEV_LOG && console.log('Fullscreen', 'onStoryStop', event.closeFullscreenPlayer);
         currentImage = null;
         story = null;
+        showLyrics = false;
         stopPlayerInterval();
         if (!!event.closeFullscreenPlayer) {
             close();
@@ -370,6 +379,24 @@
             return;
         }
         storyHandler?.handleAction('ok');
+    }
+    function toggleLyrics() {
+        if (!showLyrics && !ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION, DEFAULT_TRANSCRIPTION)) {
+            showSnackMessage({ text: lc('lyrics_disabled') });
+            return;
+        }
+        showLyrics = !showLyrics;
+        // paused, nothing refreshes the position: the lyrics start on the current line
+        onPlayerProgressInterval();
+    }
+    function onCoverSwipe(event: { direction: SwipeDirection }) {
+        if (event.direction === SwipeDirection.left || event.direction === SwipeDirection.right) {
+            toggleLyrics();
+        }
+    }
+    function onLyricsSeek(event: CustomEvent<number>) {
+        storyHandler?.setPlayerTimestamp(event.detail);
+        onPlayerProgressInterval();
     }
     async function onHomeButton() {
         storyHandler?.handleAction(story ? 'previous' : 'home');
@@ -530,7 +557,7 @@
                     <!-- {/if} -->
                     <!-- we need another gridlayout because elevation does not work on Image on iOS -->
                     <!-- {#if __IOS__ || story} -->
-                    <gridlayout marginLeft={pagerPeaking} marginRight={pagerPeaking} visibility={story ? 'visible' : 'collapse'} on:tap={onOkButtonIfOption}>
+                    <gridlayout marginLeft={pagerPeaking} marginRight={pagerPeaking} visibility={story && !showLyrics ? 'visible' : 'collapse'} on:swipe={onCoverSwipe} on:tap={toggleLyrics}>
                         <canvasview
                             bind:this={storyCanvas}
                             class="einkBordered"
@@ -558,6 +585,11 @@
                         </canvasview>
                     </gridlayout>
                     <!-- {/if} -->
+                    {#if story && showLyrics}
+                        <gridlayout on:swipe={onCoverSwipe}>
+                            <LyricsView {audioPath} packId={story.packId} time={audioTime} on:seek={onLyricsSeek} />
+                        </gridlayout>
+                    {/if}
                     <!-- <collectionview
                         backgroundColor="red"
                         colWidth={60}

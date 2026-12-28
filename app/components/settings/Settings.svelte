@@ -29,6 +29,8 @@
         DEFAULT_ONLY_INVERSE_LUNII_TYPE_IMAGES,
         DEFAULT_PODCAST_MODE,
         DEFAULT_SHOW_SHUTDOWN_IN_NOTIF,
+        DEFAULT_TRANSCRIPTION,
+        DEFAULT_TRANSCRIPTION_MODEL_URL,
         RMUH_URL,
         SETTINGS_DRAW_FOLDERS_BACKGROUND,
         SETTINGS_EPISODIC_COVER_FILL,
@@ -39,8 +41,11 @@
         SETTINGS_ONLY_INVERSE_LUNII_TYPE_IMAGES,
         SETTINGS_PODCAST_MODE,
         SETTINGS_REMOTE_SOURCES,
-        SETTINGS_SHOW_SHUTDOWN_IN_NOTIF
+        SETTINGS_SHOW_SHUTDOWN_IN_NOTIF,
+        SETTINGS_TRANSCRIPTION,
+        SETTINGS_TRANSCRIPTION_MODEL_URL
     } from '~/utils/constants';
+    import { RemoteModel, isHuggingFaceRepoUrl, transcriptionService } from '~/services/transcription';
     import { CustomError, NoNetworkError, NoSpaceLeftError, SilentError } from '@akylas/nativescript-app-utils/error';
     import { copyFolderContent, removeFolderContent } from '~/utils/file';
     import { Sentry } from '@shared/utils/sentry';
@@ -309,8 +314,40 @@
                     title: lc('episodic_cover_fill'),
                     description: lc('episodic_cover_fill_desc'),
                     value: ApplicationSettings.getBoolean(SETTINGS_EPISODIC_COVER_FILL, DEFAULT_EPISODIC_COVER_FILL)
+                },
+                {
+                    type: 'switch',
+                    id: SETTINGS_TRANSCRIPTION,
+                    title: lc('transcription'),
+                    description: lc('transcription_desc'),
+                    value: ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION, DEFAULT_TRANSCRIPTION)
                 }
             ]
+                // iOS uses the system speech engine, only Android needs a model
+                .concat(
+                    __ANDROID__
+                        ? [
+                              {
+                                  type: 'rightIcon',
+                                  id: 'transcription_model',
+                                  title: lc('transcription_model'),
+                                  description: getTranscriptionModelDescription,
+                                  rightBtnIcon: 'mdi-file-search-outline',
+                                  onTap: chooseDownloadedModel,
+                                  onRightIconTap: pickModelFile
+                              },
+                              {
+                                  type: 'rightIcon',
+                                  id: 'transcription_model_download',
+                                  title: lc('transcription_model_download'),
+                                  description: () => ApplicationSettings.getString(SETTINGS_TRANSCRIPTION_MODEL_URL, DEFAULT_TRANSCRIPTION_MODEL_URL),
+                                  rightBtnIcon: 'mdi-pencil',
+                                  onTap: downloadTranscriptionModel,
+                                  onRightIconTap: editModelUrl
+                              }
+                          ]
+                        : ([] as any)
+                )
                 .concat(
                     __ANDROID__ && (!PLAY_STORE_BUILD || SDK_VERSION < 30)
                         ? [
@@ -949,6 +986,92 @@
             showError(error);
         } finally {
             ignoreNextOnCheckBoxChange = false;
+        }
+    }
+    function getTranscriptionModelDescription() {
+        const [model] = transcriptionService.getDownloadedModels().filter((downloaded) => downloaded.name === transcriptionService.modelName);
+        return model ? `${model.name} (${Math.round(model.size / 1e6)} MB)` : lc('transcription_model_missing');
+    }
+    /** switches between the models already on the device */
+    async function chooseDownloadedModel() {
+        const models = transcriptionService.getDownloadedModels();
+        if (!models.length) {
+            showSnack({ message: lc('transcription_model_missing') });
+            return;
+        }
+        const result = await showAlertOptionSelect(
+            {
+                height: Math.min(models.length * 56, 400),
+                rowHeight: 56,
+                options: models.map((model) => ({
+                    name: `${model.name} (${Math.round(model.size / 1e6)} MB)`,
+                    data: model.name,
+                    boxType: 'circle',
+                    type: 'checkbox',
+                    value: model.name === transcriptionService.modelName
+                }))
+            },
+            { title: lc('transcription_model') }
+        );
+        if (result?.data) {
+            transcriptionService.selectModel(result.data);
+            return true;
+        }
+    }
+    /** uses a ggml model file from the device storage */
+    async function pickModelFile() {
+        const result = await openFilePicker({ extensions: ['bin'], multipleSelection: false, pickerMode: 0, forceSAF: true });
+        const filePath = result.files[0];
+        if (filePath && File.exists(filePath)) {
+            showLoading();
+            try {
+                await transcriptionService.importModel(filePath);
+            } finally {
+                hideLoading();
+            }
+            return true;
+        }
+    }
+    /** a repository link lets the user choose the model, any other link is the model file itself */
+    async function downloadTranscriptionModel() {
+        const url = ApplicationSettings.getString(SETTINGS_TRANSCRIPTION_MODEL_URL, DEFAULT_TRANSCRIPTION_MODEL_URL);
+        let modelUrl = url;
+        if (isHuggingFaceRepoUrl(url)) {
+            showLoading();
+            let models: RemoteModel[];
+            try {
+                models = await transcriptionService.listRemoteModels(url);
+            } finally {
+                hideLoading();
+            }
+            const result = await showAlertOptionSelect(
+                {
+                    height: Math.min(models.length * 56, 400),
+                    rowHeight: 56,
+                    options: models.map((model) => ({ name: `${model.name} (${Math.round(model.size / 1e6)} MB)`, data: model.url, boxType: 'circle', type: 'checkbox', value: false }))
+                },
+                { title: lc('transcription_model_download'), message: url }
+            );
+            modelUrl = result?.data;
+        }
+        if (modelUrl && (await transcriptionService.downloadModel(modelUrl))) {
+            refreshCollectionView();
+        }
+    }
+    async function editModelUrl() {
+        const result = await prompt({
+            title: lc('transcription_model_download'),
+            message: lc('transcription_model_url_desc'),
+            okButtonText: lc('save'),
+            cancelButtonText: lc('cancel'),
+            autoFocus: true,
+            defaultText: ApplicationSettings.getString(SETTINGS_TRANSCRIPTION_MODEL_URL, DEFAULT_TRANSCRIPTION_MODEL_URL)
+        });
+        Utils.dismissSoftInput();
+        const url = result?.text.trim();
+        if (result?.result && /^https?:\/\//.test(url)) {
+            ApplicationSettings.setString(SETTINGS_TRANSCRIPTION_MODEL_URL, url);
+            return true;
         }
     }
     function refreshCollectionView() {
