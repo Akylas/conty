@@ -31,6 +31,7 @@
         DEFAULT_SHOW_SHUTDOWN_IN_NOTIF,
         DEFAULT_TRANSCRIPTION,
         DEFAULT_TRANSCRIPTION_MODEL_URL,
+        DEFAULT_TRANSCRIPTION_WHOLE_PACK,
         RMUH_URL,
         SETTINGS_DRAW_FOLDERS_BACKGROUND,
         SETTINGS_EPISODIC_COVER_FILL,
@@ -43,7 +44,8 @@
         SETTINGS_REMOTE_SOURCES,
         SETTINGS_SHOW_SHUTDOWN_IN_NOTIF,
         SETTINGS_TRANSCRIPTION,
-        SETTINGS_TRANSCRIPTION_MODEL_URL
+        SETTINGS_TRANSCRIPTION_MODEL_URL,
+        SETTINGS_TRANSCRIPTION_WHOLE_PACK
     } from '~/utils/constants';
     import { RemoteModel, isHuggingFaceRepoUrl, transcriptionService } from '~/services/transcription';
     import { CustomError, NoNetworkError, NoSpaceLeftError, SilentError } from '@akylas/nativescript-app-utils/error';
@@ -97,6 +99,8 @@
                 return lc('folders');
             case 'images':
                 return lc('images');
+            case 'transcription':
+                return lc('transcription_settings');
             default:
                 break;
         }
@@ -222,6 +226,50 @@
                         value: ApplicationSettings.getBoolean(SETTINGS_DRAW_FOLDERS_BACKGROUND, DEFAULT_DRAW_FOLDERS_BACKGROUND)
                     }
                 ];
+            case 'transcription':
+                return (
+                    [
+                        {
+                            type: 'switch',
+                            id: SETTINGS_TRANSCRIPTION,
+                            title: lc('transcription'),
+                            description: lc('transcription_desc'),
+                            value: ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION, DEFAULT_TRANSCRIPTION)
+                        },
+                        {
+                            type: 'switch',
+                            id: SETTINGS_TRANSCRIPTION_WHOLE_PACK,
+                            title: lc('transcription_whole_pack'),
+                            description: lc('transcription_whole_pack_desc'),
+                            value: ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION_WHOLE_PACK, DEFAULT_TRANSCRIPTION_WHOLE_PACK)
+                        }
+                    ]
+                        // iOS uses the system speech engine, only Android needs a model
+                        .concat(
+                            __ANDROID__
+                                ? [
+                                      {
+                                          type: 'rightIcon',
+                                          id: 'transcription_model',
+                                          title: lc('transcription_model'),
+                                          description: getTranscriptionModelDescription,
+                                          rightBtnIcon: 'mdi-file-search-outline',
+                                          onTap: chooseDownloadedModel,
+                                          onRightIconTap: pickModelFile
+                                      },
+                                      {
+                                          type: 'rightIcon',
+                                          id: 'transcription_model_download',
+                                          title: lc('transcription_model_download'),
+                                          description: () => ApplicationSettings.getString(SETTINGS_TRANSCRIPTION_MODEL_URL, DEFAULT_TRANSCRIPTION_MODEL_URL),
+                                          rightBtnIcon: 'mdi-pencil',
+                                          onTap: downloadTranscriptionModel,
+                                          onRightIconTap: editModelUrl
+                                      }
+                                  ]
+                                : ([] as any)
+                        )
+                );
             case 'images':
                 return [
                     {
@@ -314,40 +362,8 @@
                     title: lc('episodic_cover_fill'),
                     description: lc('episodic_cover_fill_desc'),
                     value: ApplicationSettings.getBoolean(SETTINGS_EPISODIC_COVER_FILL, DEFAULT_EPISODIC_COVER_FILL)
-                },
-                {
-                    type: 'switch',
-                    id: SETTINGS_TRANSCRIPTION,
-                    title: lc('transcription'),
-                    description: lc('transcription_desc'),
-                    value: ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION, DEFAULT_TRANSCRIPTION)
                 }
             ]
-                // iOS uses the system speech engine, only Android needs a model
-                .concat(
-                    __ANDROID__
-                        ? [
-                              {
-                                  type: 'rightIcon',
-                                  id: 'transcription_model',
-                                  title: lc('transcription_model'),
-                                  description: getTranscriptionModelDescription,
-                                  rightBtnIcon: 'mdi-file-search-outline',
-                                  onTap: chooseDownloadedModel,
-                                  onRightIconTap: pickModelFile
-                              },
-                              {
-                                  type: 'rightIcon',
-                                  id: 'transcription_model_download',
-                                  title: lc('transcription_model_download'),
-                                  description: () => ApplicationSettings.getString(SETTINGS_TRANSCRIPTION_MODEL_URL, DEFAULT_TRANSCRIPTION_MODEL_URL),
-                                  rightBtnIcon: 'mdi-pencil',
-                                  onTap: downloadTranscriptionModel,
-                                  onRightIconTap: editModelUrl
-                              }
-                          ]
-                        : ([] as any)
-                )
                 .concat(
                     __ANDROID__ && (!PLAY_STORE_BUILD || SDK_VERSION < 30)
                         ? [
@@ -361,6 +377,13 @@
                         : ([] as any)
                 )
                 .concat([
+                    {
+                        id: 'sub_settings',
+                        settings: 'transcription',
+                        icon: 'mdi-subtitles-outline',
+                        title: getSubSettingsTitle('transcription'),
+                        description: lc('transcription_desc')
+                    },
                     {
                         id: 'sub_settings',
                         settings: 'images',

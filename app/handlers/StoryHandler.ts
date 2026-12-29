@@ -16,10 +16,12 @@ import {
     COLORMATRIX_INVERSED_BLACK_TRANSPARENT,
     DEFAULT_INVERSE_IMAGES,
     DEFAULT_ONLY_INVERSE_LUNII_TYPE_IMAGES,
+    DEFAULT_TRANSCRIPTION_WHOLE_PACK,
     EVENT_PACK_DELETED,
     SETTINGS_CURRENT_PLAYING,
     SETTINGS_INVERSE_IMAGES,
-    SETTINGS_ONLY_INVERSE_LUNII_TYPE_IMAGES
+    SETTINGS_ONLY_INVERSE_LUNII_TYPE_IMAGES,
+    SETTINGS_TRANSCRIPTION_WHOLE_PACK
 } from '~/utils/constants';
 import { hideBarPlayer, showBarPlayer } from '~/utils/ui';
 import { Handler } from './Handler';
@@ -437,6 +439,10 @@ export class StoryHandler extends Handler {
         try {
             await transcriptionService.request(story.packId, [story.audioFiles[index]], { first: true });
             await transcriptionService.request(story.packId, story.audioFiles.slice(index + 1));
+            // a podcast can have hundreds of episodes: the other chapters are only done when asked
+            if (!ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION_WHOLE_PACK, DEFAULT_TRANSCRIPTION_WHOLE_PACK)) {
+                return;
+            }
             const playlist = this.playlist.slice(0);
             for (const item of playlist.slice(playlist.findIndex((playlistItem) => playlistItem.story === story) + 1)) {
                 if (item.story) {
