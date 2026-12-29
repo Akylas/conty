@@ -54,6 +54,8 @@
       <key>NSAllowsArbitraryLoads</key>
       <true/>
     </dict>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Speech recognition transcribes the audio of your stories on the device to show it as lyrics while you listen.</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>UIApplicationSceneManifest</key>

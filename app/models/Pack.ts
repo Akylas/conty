@@ -235,6 +235,8 @@ export interface Story {
     name: string;
     episode?: number;
     thumbnail?: string;
+    /** the stages making the story, the first one identifies the chapter */
+    stages?: Stage[];
     audioFiles: any[];
     images: any[];
     names: string[];
@@ -246,6 +248,7 @@ export interface PackExtra {
     subPaths?: string[];
     colors?: string[];
     podcast?: boolean;
+    audiobook?: boolean;
     episodeCount?: number;
     [k: string]: any;
 }
@@ -387,6 +390,19 @@ export abstract class Pack<S extends Stage = Stage, A extends Action = Action> e
     }
     getImage(asset: string) {
         return this.getImageInternal(asset, this.imagePath);
+    }
+
+    /** podcasts and audiobooks (`podcast` / `audiobook` in story.json): chapters are episodes played one after the other */
+    get isEpisodic() {
+        return this.extra?.podcast === true || this.extra?.audiobook === true;
+    }
+    /** position of the episode `stageUuid` in the ordered episodes of a podcast/audiobook, -1 when unknown */
+    episodeIndex(stageUuid: string) {
+        return -1;
+    }
+    /** 0-1 fraction of the whole pack played when at `time` ms of the episode `stageUuid` */
+    episodesProgress(stageUuid: string, time: number) {
+        return 0;
     }
 
     getThumbnail(reuse = false) {
@@ -598,13 +614,28 @@ export class LuniiPack extends Pack<LuniiStage, LuniiAction> {
         return this.actions.some((a) => a.options.indexOf(s.uuid) !== -1 && a.options.length > 1);
     }
     findAllPodcastEpisodes() {
-        return this.stages.filter((s) => s.duration > 30000).sort((a, b) => a.episode - b.episode);
+        return this.stages
+            .filter((s) => s.duration > 30000)
+            .sort((a, b) => (a.episode !== undefined && b.episode !== undefined ? a.episode - b.episode : (a.name ?? '').localeCompare(b.name ?? '', undefined, { numeric: true })));
+    }
+    override episodeIndex(stageUuid: string) {
+        return this.findAllPodcastEpisodes().findIndex((s) => s.uuid === stageUuid);
+    }
+    override episodesProgress(stageUuid: string, time: number) {
+        const episodes = this.findAllPodcastEpisodes();
+        const total = episodes.reduce((acc, s) => acc + s.duration, 0);
+        const index = episodes.findIndex((s) => s.uuid === stageUuid);
+        if (!total || index < 0) {
+            return 0;
+        }
+        const before = episodes.slice(0, index).reduce((acc, s) => acc + s.duration, 0);
+        return Math.min((before + time) / total, 1);
     }
     async findAllStories(podcastMode = false) {
         await this.initData();
         const currentStage = this.stages.find((s) => s.squareOne === true);
         DEV_LOG && console.log('findAllStories', podcastMode, this.extra);
-        const truePodcastMode = podcastMode && this.extra.podcast === true;
+        const truePodcastMode = podcastMode && this.isEpisodic;
         const storiesStages = truePodcastMode ? this.findAllPodcastEpisodes().map((s) => [s]) : this.findStoriesFromStage(currentStage, []);
         DEV_LOG && console.log('storiesStages', storiesStages.length);
         const result = await Promise.all(
@@ -728,7 +759,11 @@ export class LuniiPack extends Pack<LuniiStage, LuniiAction> {
             return s.image;
         }
         const action = this.actions.find((a) => a.options.indexOf(s.uuid) !== -1);
-        const beforeStage = this.stages.find((s) => s.type !== 'story' && s.okTransition?.actionNode === action.id && s.controlSettings.wheel);
+        const beforeStage = action && this.stages.find((s) => s.type !== 'story' && s.okTransition?.actionNode === action.id && s.controlSettings.wheel);
+        if (!beforeStage) {
+            // no image up the chain, callers fall back to the pack thumbnail
+            return undefined;
+        }
         // DEV_LOG && console.log('findStoryImage', s.uuid, beforeStage.uuid, this.stageIsStory(beforeStage), beforeStage.image, beforeStage.audio);
         if (!this.stageIsStory(beforeStage) && beforeStage?.image) {
             return beforeStage.image;

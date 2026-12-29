@@ -9,6 +9,7 @@ import CrudRepository from 'kiss-orm/dist/Repositories/CrudRepository';
 import { IPack, IPackFolder, LuniiPack, Pack, PackFolder, Tag, TelmiPack } from '~/models/Pack';
 import { getRealPath } from '~/utils';
 import { PodcastRepository } from '~/services/podcast/podcastRepository';
+import { TranscriptRepository } from '~/services/transcription/transcriptRepository';
 import { EVENT_PACK_ADDED } from '~/utils/constants';
 
 export const sql = SqlQuery.createFromTemplateString;
@@ -416,6 +417,7 @@ export class DocumentsService extends Observable {
     tagRepository: TagRepository;
     folderRepository: FolderRepository;
     podcastRepository: PodcastRepository;
+    transcriptRepository: TranscriptRepository;
 
     constructor(withCache = true) {
         super();
@@ -458,11 +460,13 @@ export class DocumentsService extends Observable {
         this.folderRepository = new FolderRepository(this.db);
         this.packRepository = new PackRepository(this, this.db, this.tagRepository, this.folderRepository);
         this.podcastRepository = new PodcastRepository(this.db);
+        this.transcriptRepository = new TranscriptRepository(this.db);
         if (!inWorker) {
             await this.packRepository.createTables();
             await this.tagRepository.createTables();
             await this.folderRepository.createTables();
             await this.podcastRepository.createTables();
+            await this.transcriptRepository.createTables();
             try {
                 await this.db.migrate(Object.assign({}, this.packRepository.migrations, this.tagRepository.migrations, this.folderRepository.migrations));
                 // appliedMigrations.push(...Object.keys(migrations));

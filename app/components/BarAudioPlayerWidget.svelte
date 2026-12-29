@@ -24,19 +24,24 @@
     import { BAR_AUDIO_PLAYER_HEIGHT } from '~/utils/constants';
     import { showError } from '@shared/utils/showError';
     import { showFullscreenPlayer } from '~/utils/ui';
-    import { coverSharedTransitionTag, windowInset } from '~/variables';
+    import { colors, coverSharedTransitionTag, episodicCoverFill, windowInset } from '~/variables';
     import { throttle } from '@nativescript/core/utils';
     import { isEInk } from '~/helpers/theme';
+    import PlayerSurface from '~/components/player/PlayerSurface.svelte';
 </script>
 
 <script lang="ts">
+    $: ({ colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainerHighest } = $colors);
+    // inside the glass surface on iOS buttons stay flat (no glass stacked on glass)
+    const iconVariant = __IOS__ ? 'plain' : 'text';
+    const playVariant = __IOS__ ? 'filled' : 'text';
     let state: PlayingState = 'stopped';
     let currentStages: Stage[] = [];
     let selectedStageIndex = 0;
     let currentStage: Stage;
     let currentTime = 0;
     let currentImage: any;
-    export let translateY = BAR_AUDIO_PLAYER_HEIGHT + 5;
+    export let translateY = BAR_AUDIO_PLAYER_HEIGHT + 16;
     export const verticalAlignment = 'bottom';
     export const height = 'auto';
     export const rows = BAR_AUDIO_PLAYER_HEIGHT + '';
@@ -159,7 +164,7 @@
 
     function onPlayerProgressInterval() {
         if (story) {
-            currentTime = storyHandler?.playerCurrentTime || 0 + playingInfo.durations.splice(0, storyHandler?.currentStoryAudioIndex).reduce((acc, d) => acc + d, 0);
+            currentTime = (storyHandler?.playerCurrentTime || 0) + (playingInfo?.durations?.slice(0, storyHandler?.currentStoryAudioIndex).reduce((acc, duration) => acc + duration, 0) || 0);
         } else {
             currentTime = storyHandler?.playerCurrentTime || 0;
         }
@@ -207,7 +212,6 @@
         DEV_LOG && console.log('BarPlayer', 'onStoryStop');
         playingInfo = null;
         story = null;
-        currentImage = null;
         playingInfo = null;
         currentStage = null;
         currentStages = [];
@@ -267,47 +271,63 @@
     }
 </script>
 
-<gridlayout {height} margin={`0 2 ${$windowInset.bottom + 5} 2`} {translateY} {verticalAlignment} {...$$restProps} on:tap={() => {}}>
-    <gridlayout class="barPlayer" columns="70,*" {rows} on:tap={throttle(() => showFullscreenPlayer(), 500)}>
-        <image backgroundColor={isEInk ? null : (pack || story?.pack)?.extra?.colors?.[0]} {colorMatrix} sharedTransitionTag={$coverSharedTransitionTag} src={currentImage} stretch="aspectFit" />
-        <label
-            autoFontSize={true}
-            col={1}
-            color={isEInk ? 'black' : 'white'}
-            fontSize={15}
-            height={20}
-            lineBreak="end"
-            margin="3 3 0 10"
-            maxLines={2}
-            sharedTransitionTag="title"
-            text={playingInfo?.name || ''}
-            verticalAlignment="top">
-        </label>
-        <canvaslabel col={1} color={isEInk ? 'darkgray' : 'lightgray'} fontSize={12} margin="0 10 4 10" verticalTextAlignment="bottom">
-            <cspan text={formatDuration(currentTime, 'mm:ss')} verticalAlignment="bottom" />
-            <cspan text={playingInfo && formatDuration(playingInfo.duration, 'mm:ss')} textAlignment="right" verticalAlignment="bottom" />
-        </canvaslabel>
-        <gridlayout col={1} columns="auto,auto,auto,auto,auto,auto" horizontalAlignment="right" verticalAlignment="center">
-            <mdbutton class="whiteSmallActionBarButton" text="mdi-home" variant="text" visibility={pack?.canHome(currentStage) ? 'visible' : 'collapsed'} on:tap={onHomeButton} />
+<!-- margins live on the surface, not on this holder, so that the elevation shadow is not clipped -->
+<gridlayout {height} {translateY} {verticalAlignment} {...$$restProps} on:tap={() => {}}>
+    <PlayerSurface
+        borderRadius={isEInk ? 12 : 28}
+        columns="72,*,auto"
+        height={BAR_AUDIO_PLAYER_HEIGHT}
+        margin={`8 12 ${$windowInset.bottom + 8} 12`}
+        rows="*,auto"
+        on:tap={throttle(() => showFullscreenPlayer(), 500)}>
+        <gridlayout borderRadius={isEInk ? 8 : 18} height={52} horizontalAlignment="center" margin="6 0 0 6" verticalAlignment="center" width={52}>
+            <image
+                backgroundColor={isEInk ? null : (pack || story?.pack)?.extra?.colors?.[0]}
+                {colorMatrix}
+                sharedTransitionTag={$coverSharedTransitionTag}
+                src={currentImage}
+                stretch={$episodicCoverFill && (pack || story?.pack)?.isEpisodic ? 'aspectFill' : 'aspectFit'} />
+        </gridlayout>
+        <stacklayout col={1} margin="6 4 0 6" verticalAlignment="center">
+            <label color={isEInk ? 'black' : colorOnSurface} fontSize={16} fontWeight="600" lineBreak="end" maxLines={1} sharedTransitionTag="title" text={playingInfo?.name || ''} />
+            <label
+                color={isEInk ? 'black' : colorOnSurfaceVariant}
+                fontSize={13}
+                lineBreak="end"
+                maxLines={1}
+                text={playingInfo
+                    ? [formatDuration(currentTime, 'mm:ss') + ' / ' + formatDuration(playingInfo.duration, 'mm:ss'), playingInfo.description].filter((part) => !!part).join(' · ')
+                    : ''} />
+        </stacklayout>
+        <stacklayout col={2} margin="6 8 0 0" orientation="horizontal" verticalAlignment="center">
+            <mdbutton class="playerIconButton" text="mdi-home" variant={iconVariant} visibility={pack?.canHome(currentStage) ? 'visible' : 'collapsed'} on:tap={onHomeButton} />
+            <mdbutton class="playerIconButton" text="mdi-arrow-left-bold" variant={iconVariant} visibility={pack && currentStages.length > 1 ? 'visible' : 'collapsed'} on:tap={selectPreviousAction} />
+            <mdbutton class="playerIconButton" text="mdi-arrow-right-bold" variant={iconVariant} visibility={pack && currentStages.length > 1 ? 'visible' : 'collapsed'} on:tap={selectNextAction} />
             <mdbutton
-                class="whiteSmallActionBarButton"
-                col={1}
-                text="mdi-arrow-left-bold"
-                variant="text"
-                visibility={currentStages.length > 1 ? 'visible' : 'collapsed'}
-                on:tap={selectPreviousAction} />
-            <mdbutton class="whiteSmallActionBarButton" col={2} text="mdi-arrow-right-bold" variant="text" visibility={currentStages.length > 1 ? 'visible' : 'collapsed'} on:tap={selectNextAction} />
-            <mdbutton
-                class="whiteSmallActionBarButton"
-                col={3}
+                class="playerPlayButton"
+                class:playing={state === 'playing'}
+                elevation={0}
+                margin="0 4 0 4"
                 text={state === 'playing' ? 'mdi-pause' : state !== 'paused' && showReplay ? 'mdi-replay' : 'mdi-play'}
-                variant="text"
+                variant={playVariant}
                 visibility={story || currentStages?.length ? 'visible' : 'hidden'}
                 on:tap={togglePlayState} />
-            <mdbutton class="whiteSmallActionBarButton" col={4} text="mdi-check" variant="text" visibility={pack?.canOk(currentStage) ? 'visible' : 'collapsed'} on:tap={onOkButton} />
-            <mdbutton class="whiteSmallActionBarButton" col={5} text="mdi-close" variant="text" on:tap={stopPlayback} />
-        </gridlayout>
+            <mdbutton class="playerIconButton" text="mdi-check" variant={iconVariant} visibility={pack?.canOk(currentStage) ? 'visible' : 'collapsed'} on:tap={onOkButton} />
+            <mdbutton class="playerIconButton" text="mdi-skip-next" variant={iconVariant} visibility={story && playingInfo?.canNext ? 'visible' : 'collapsed'} on:tap={selectNextAction} />
+            <mdbutton class="playerIconButton" text="mdi-close" variant={iconVariant} on:tap={stopPlayback} />
+        </stacklayout>
 
-        <progress colSpan={4} color="white" margin={0} maxValue=" 100" padding={0} value={progress} verticalAlignment="bottom" />
-    </gridlayout>
+        <progress
+            backgroundColor={isEInk ? 'lightgray' : colorSurfaceContainerHighest}
+            borderRadius={2}
+            colSpan={3}
+            color={isEInk ? 'black' : colorPrimary}
+            height={4}
+            margin="8 24 10 24"
+            maxValue=" 100"
+            padding={0}
+            row={1}
+            value={progress}
+            verticalAlignment="bottom" />
+    </PlayerSurface>
 </gridlayout>

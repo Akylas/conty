@@ -26,12 +26,6 @@ export class MediaSessionCompatCallback extends android.support.v4.media.session
     onSkipToPrevious() {
         super.onSkipToPrevious();
     }
-    onPlayFromMediaId(mediaId, extras) {
-        super.onPlayFromMediaId(mediaId, extras);
-    }
-    onCommand(command, extras, cb) {
-        super.onCommand(command, extras, cb);
-    }
     onSeekTo(pos) {
         super.onSeekTo(pos);
     }

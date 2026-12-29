@@ -32,6 +32,7 @@ import { Pack, PackFolder, Story } from '~/models/Pack';
 import { getBGServiceInstance } from '~/services/BgService';
 import { colors, fontScale, screenWidthDips, windowInset } from '~/variables';
 import { BAR_AUDIO_PLAYER_HEIGHT } from '../constants';
+import { findResumeIndex, getAudiobookResume } from '../audiobook';
 import { BottomSheetOptions } from '@nativescript-community/ui-bottomsheet';
 import { formatDuration } from '~/helpers/formatter';
 import ListItemAutoSizeFull from '~/components/common/ListItemAutoSizeFull.svelte';
@@ -369,7 +370,7 @@ export async function hideBarPlayer() {
         const animationArgs: AnimationDefinition[] = [
             {
                 target: barPlayer.element.nativeView,
-                translate: { x: 0, y: BAR_AUDIO_PLAYER_HEIGHT + (__IOS__ ? 50 : 5) + get(windowInset).bottom },
+                translate: { x: 0, y: BAR_AUDIO_PLAYER_HEIGHT + (__IOS__ ? 50 : 16) + get(windowInset).bottom },
                 duration: animationDuration
             }
         ];
@@ -464,6 +465,27 @@ export async function playStory(story: Story, showFullscreen = true, updatePlayl
             showFullscreenPlayer();
         }
     }
+}
+
+/** resumes a podcast/audiobook pack where it was left, or starts at the first chapter. Returns false when the pack is not one */
+export async function playAudiobook(pack: Pack, showFullscreen = true) {
+    if (!pack.isEpisodic) {
+        return false;
+    }
+    const storyHandler = getBGServiceInstance().storyHandler;
+    const stories = await storyHandler.findAllStories(pack, true);
+    if (!stories.length) {
+        return false;
+    }
+    const resume = getAudiobookResume(pack.id);
+    const index = findResumeIndex(stories, resume);
+    const story = stories[index];
+    const saved = resume?.stageUuid === story.stages[0].uuid ? resume : undefined;
+    await storyHandler.playStories({ audioIndex: saved?.audioIndex, index, seek: saved?.time, stories });
+    if (showFullscreen && storyHandler.playingStory) {
+        showFullscreenPlayer();
+    }
+    return true;
 }
 
 export async function goToFolderView(folder: PackFolder, useTransition = true) {

@@ -6,17 +6,22 @@ import { clearInterval, debounce } from '@nativescript/core/utils';
 import { Optional } from '@nativescript/core/utils/typescript-utils';
 import { showError } from '@shared/utils/showError';
 import { Pack, Stage, Story } from '~/models/Pack';
-import { documentsService } from '~/services/documents';
+import { PackDeletedEventData, documentsService } from '~/services/documents';
+import { transcriptionService } from '~/services/transcription';
 import { prefs } from '~/services/preferences';
 import { closeApp } from '~/utils';
+import { clearAudiobookResume, saveAudiobookResume } from '~/utils/audiobook';
 import { speak, stopSpeaking } from '~/utils/tts';
 import {
     COLORMATRIX_INVERSED_BLACK_TRANSPARENT,
     DEFAULT_INVERSE_IMAGES,
     DEFAULT_ONLY_INVERSE_LUNII_TYPE_IMAGES,
+    DEFAULT_TRANSCRIPTION_WHOLE_PACK,
+    EVENT_PACK_DELETED,
     SETTINGS_CURRENT_PLAYING,
     SETTINGS_INVERSE_IMAGES,
-    SETTINGS_ONLY_INVERSE_LUNII_TYPE_IMAGES
+    SETTINGS_ONLY_INVERSE_LUNII_TYPE_IMAGES,
+    SETTINGS_TRANSCRIPTION_WHOLE_PACK
 } from '~/utils/constants';
 import { hideBarPlayer, showBarPlayer } from '~/utils/ui';
 import { Handler } from './Handler';
@@ -91,7 +96,7 @@ export interface PlayingInfo {
 
 export interface PlaylistItem {
     pack?: Pack;
-    packId?: Pack;
+    packId?: string;
     story?: Story;
 }
 export type Playlist = ObservableArray<PlaylistItem>;
@@ -155,7 +160,7 @@ export class StoryHandler extends Handler {
                 if (currentStage) {
                     if (duration > 30000 || pack.stageIsStory(currentStage)) {
                         isStory = true;
-                        inverseImageColors = inverseImageColors && (pack.extra?.podcast !== true || currentStage['episode'] === undefined);
+                        inverseImageColors = inverseImageColors && (!pack.isEpisodic || currentStage['episode'] === undefined);
                         name = this.getStoryName(pack, currentStage) || name;
                         if (name !== pack.title) {
                             description = name;
@@ -163,7 +168,7 @@ export class StoryHandler extends Handler {
                     } else if (pack.isMenuStage(currentStage)) {
                         description = name;
                         name = pack.cleanupStageName(currentStage);
-                        inverseImageColors = inverseImageColors && (pack.extra?.podcast !== true || pack.nextStageFrom(currentStage)[0]?.['episode'] === undefined);
+                        inverseImageColors = inverseImageColors && (!pack.isEpisodic || pack.nextStageFrom(currentStage)[0]?.['episode'] === undefined);
                     }
                 }
                 // DEV_LOG && console.log('updating playing info', currentStage.uuid, currentStage.image, duration, name);
@@ -197,10 +202,11 @@ export class StoryHandler extends Handler {
                     canOk: false,
                     inverseImageColors: onlyInverseLuniiTypeImages && cover !== pack.getThumbnail() && episode.episode === undefined,
                     canNext: this.playlist.length > 1,
+                    canPrev: pack.isEpisodic && pack.episodeIndex(episode.stages[0]?.uuid) > 0,
                     state: this.playerState,
                     durations: episode.durations,
                     duration: episode.duration,
-                    name: episode.name + (pack.extra?.podcast && episode.episode !== undefined ? ` (${lc('episode', episode.episode)})` : ''),
+                    name: episode.name + (pack.isEpisodic && episode.episode !== undefined ? ` (${lc('episode', episode.episode)})` : ''),
                     description: pack.title,
                     cover
                 };
@@ -215,9 +221,28 @@ export class StoryHandler extends Handler {
         DEV_LOG && console.log(TAG + this.id, 'stop done');
     }
     saveSettings: Function;
+    /** stops playback when the playing pack is deleted, drops its queued items and saved position */
+    onPacksDeleted = async (event: PackDeletedEventData) => {
+        try {
+            const deletedIds = new Set(event.packIds);
+            if (deletedIds.has(this.getPlayingPack()?.id)) {
+                await this.stopPlaying();
+            }
+            for (let index = this.playlist.length - 1; index > 0; index--) {
+                const item = this.playlist.getItem(index);
+                if (deletedIds.has(item.pack?.id ?? item.packId ?? item.story?.packId)) {
+                    this.playlist.splice(index, 1);
+                }
+            }
+            event.packIds.forEach((packId) => clearAudiobookResume(packId));
+        } catch (error) {
+            showError(error);
+        }
+    };
     async start() {
         try {
             this.saveSettings = debounce(this.saveSettingsInternal, 500);
+            documentsService.on(EVENT_PACK_DELETED, this.onPacksDeleted);
             const saved = ApplicationSettings.getString(SETTINGS_CURRENT_PLAYING);
             if (saved) {
                 DEV_LOG && console.log('restored pack', saved);
@@ -270,7 +295,7 @@ export class StoryHandler extends Handler {
                             break;
                         }
                         case 'story': {
-                            const { currentAudioTime, type, ...story } = current as Story & { currentAudioTime: number; type: string };
+                            const { currentAudioIndex, currentAudioTime, type, ...story } = current as Story & { currentAudioIndex?: number; currentAudioTime: number; type: string };
                             if (story.packId) {
                                 story.pack = await documentsService.packRepository.get(story.packId);
                                 await story.pack.initData();
@@ -279,6 +304,7 @@ export class StoryHandler extends Handler {
                             updatePlaylist();
                             this.playStory({
                                 story,
+                                audioIndex: currentAudioIndex,
                                 seek: current.currentAudioTime,
                                 autoPlay: false,
                                 updatePlaylist: false
@@ -401,16 +427,63 @@ export class StoryHandler extends Handler {
         }
     }
     currentStoryAudioIndex = 0;
-    async playAudios({ audios, autoPlay = true, onDone, seek, updatePlayingInfo = true }: { audios: string[]; seek?: number; autoPlay?: boolean; updatePlayingInfo?: boolean; onDone?: Function }) {
+    get currentAudioFile(): string | undefined {
+        return this.playingStory?.audioFiles[this.currentStoryAudioIndex];
+    }
+    /** transcribes the audio being played first, then the rest of the chapter, the next chapters of the playlist and finally the earlier ones */
+    private async requestTranscriptions(index: number) {
+        const story = this.playingStory;
+        if (!story) {
+            return;
+        }
+        try {
+            await transcriptionService.request(story.packId, [story.audioFiles[index]], { first: true });
+            await transcriptionService.request(story.packId, story.audioFiles.slice(index + 1));
+            // a podcast can have hundreds of episodes: the other chapters are only done when asked
+            if (!ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION_WHOLE_PACK, DEFAULT_TRANSCRIPTION_WHOLE_PACK)) {
+                return;
+            }
+            const playlist = this.playlist.slice(0);
+            for (const item of playlist.slice(playlist.findIndex((playlistItem) => playlistItem.story === story) + 1)) {
+                if (item.story) {
+                    await transcriptionService.request(item.story.packId, item.story.audioFiles);
+                }
+            }
+            // the chapters before the one being played come last
+            if (story.pack?.isEpisodic) {
+                for (const chapter of await story.pack.findAllStories(true)) {
+                    await transcriptionService.request(chapter.packId, chapter.audioFiles);
+                }
+            }
+        } catch (error) {
+            console.error('requestTranscriptions', error, error?.stack);
+        }
+    }
+    async playAudios({
+        audios,
+        autoPlay = true,
+        onDone,
+        seek,
+        startIndex = 0,
+        updatePlayingInfo = true
+    }: {
+        audios: string[];
+        seek?: number;
+        startIndex?: number;
+        autoPlay?: boolean;
+        updatePlayingInfo?: boolean;
+        onDone?: Function;
+    }) {
         DEV_LOG && console.log(TAG + this.id, 'playAudios', updatePlayingInfo, autoPlay, seek);
         try {
             // we use throwErrorUp to ensure the loops stop and we dont play other audios
-            for (let index = 0; index < audios.length; index++) {
+            for (let index = startIndex; index < audios.length; index++) {
                 if (!this.isPlaying) {
                     break;
                 }
                 this.currentStoryAudioIndex = index;
-                if (index === 0) {
+                this.requestTranscriptions(index);
+                if (index === startIndex) {
                     await this.playAudio({ fileName: audios[index], loop: false, throwErrorUp: true, updatePlayingInfo, seek, autoPlay });
                 } else {
                     await this.playAudio({ fileName: audios[index], loop: false, throwErrorUp: true, updatePlayingInfo });
@@ -547,7 +620,11 @@ export class StoryHandler extends Handler {
                 this.onStageHome();
                 break;
             case 'previous':
-                this.selectPreviousStage();
+                if (this.playingStory) {
+                    this.playPreviousChapter();
+                } else {
+                    this.selectPreviousStage();
+                }
                 break;
             case 'next':
                 if (this.playingStory && this.playlist.length > 1) {
@@ -660,7 +737,7 @@ export class StoryHandler extends Handler {
                     this.stopPlaying();
                     return;
                 }
-            } else if (pack.extra?.podcast && pack.isMenuStage(stage)) {
+            } else if (pack.isEpisodic && pack.isMenuStage(stage)) {
                 // no audio attributed to the episode title (the generated story only has the text), we speak it
                 const name = pack.cleanupStageName(stage);
                 if (name) {
@@ -743,7 +820,7 @@ export class StoryHandler extends Handler {
             // this.pausedStoryPlayTime = 0;
         }
     }
-    async playStory({ autoPlay = true, seek, story, updatePlaylist = true }: { story: Story; updatePlaylist?: boolean; autoPlay?: boolean; seek?: number }) {
+    async playStory({ audioIndex = 0, autoPlay = true, seek, story, updatePlaylist = true }: { story: Story; updatePlaylist?: boolean; autoPlay?: boolean; seek?: number; audioIndex?: number }) {
         DEV_LOG && console.log(TAG + this.id, 'playStory', this.isPlaying, story.name, JSON.stringify(story.audioFiles), JSON.stringify(story.images), JSON.stringify(story.names));
         if (!story.pack) {
             story.pack = await documentsService.packRepository.get(story.packId);
@@ -772,13 +849,35 @@ export class StoryHandler extends Handler {
                 updatePlayingInfo: false,
                 autoPlay,
                 seek,
+                startIndex: Math.max(Math.min(audioIndex, story.audioFiles.length - 1), 0),
                 onDone: () => {
+                    if (this.playlist.length <= 1) {
+                        // last chapter finished, next time starts over
+                        clearAudiobookResume(story.packId);
+                    }
                     this.stopPlaying({ updatePlaylist: true });
                 }
             });
         } catch (error) {
             showError(error);
         } finally {
+        }
+    }
+    /** plays `stories[index]` then all the following ones, one after the other */
+    async playStories({ audioIndex, index = 0, seek, stories }: { stories: Story[]; index?: number; seek?: number; audioIndex?: number }) {
+        this.playlist.splice(0, this.playlist.length, ...stories.slice(index).map((story) => ({ story })));
+        return this.playStory({ audioIndex, story: stories[index], seek, updatePlaylist: false });
+    }
+    async playPreviousChapter() {
+        try {
+            const { pack, stages } = this.playingStory;
+            const stories = await this.findAllStories(pack, true);
+            const index = stories.findIndex((story) => story.stages[0].uuid === stages[0].uuid);
+            if (index > 0) {
+                await this.playStories({ index: index - 1, stories });
+            }
+        } catch (error) {
+            showError(error);
         }
     }
     getPlayingPack() {
@@ -810,6 +909,10 @@ export class StoryHandler extends Handler {
         }
         const onDone = async () => {
             try {
+                if (this.playingStory && !updatePlaylist) {
+                    // stopped or replaced by another pack, not the end of the chapter
+                    this.saveAudiobookResume();
+                }
                 this.notify({ eventName: PlaybackEvent, state: 'stopped', playingInfo: null, closeFullscreenPlayer, ...this.stageChangeEventData() } as PlaybackEventData);
                 this.selectedStageIndex = 0;
                 this.currentStages = [];
@@ -890,6 +993,21 @@ export class StoryHandler extends Handler {
         return this.isPlaying && this.currentStages.length > 1;
     }
 
+    /** remembers the exact chapter and time of the playing podcast/audiobook, per pack */
+    saveAudiobookResume() {
+        const { pack, packId, stages } = this.playingStory;
+        if (!pack?.isEpisodic || !stages?.[0]) {
+            return;
+        }
+        const time = this.playerCurrentTime;
+        saveAudiobookResume(packId, {
+            audioIndex: this.currentStoryAudioIndex,
+            progress: pack.episodesProgress(stages[0].uuid, time),
+            stageUuid: stages[0].uuid,
+            time: time / 1000
+        });
+    }
+
     saveSettingsInternal = (clear = true) => {
         const currentAudioTime = Math.floor(this.playerCurrentTime / 1000);
         // DEV_LOG && console.log(TAG + this.id, 'saveSettingsInternal', currentAudioTime, !!this.playingPack, !!this.playingStory, this.oldStageUuid, this.selectedStageIndex, currentAudioTime);
@@ -907,6 +1025,7 @@ export class StoryHandler extends Handler {
                 ])
             );
         } else if (this.playingStory) {
+            this.saveAudiobookResume();
             const data = this.playlist.map((p, index) => {
                 if (index === 0) {
                     if (p.pack) {
@@ -923,6 +1042,7 @@ export class StoryHandler extends Handler {
                             type: 'story',
                             packId: pack.id,
                             ...data,
+                            currentAudioIndex: this.currentStoryAudioIndex,
                             currentAudioTime
                         };
                     }
