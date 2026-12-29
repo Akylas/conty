@@ -165,7 +165,7 @@ __metadata:
     "@nativescript/hook": "npm:~3.0.4"
     acorn: "npm:^8.15.0"
     css-tree: "npm:^3.1.0"
-    css-what: "npm:^6.1.0"
+    css-what: "npm:^8.1.0"
     emoji-regex: "npm:^10.2.1"
     semver: "npm:^7.0.0"
     source-map: "npm:0.7.6"
@@ -1051,12 +1051,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nativescript-community/audio@npm:6.4.14":
-  version: 6.4.14
-  resolution: "@nativescript-community/audio@npm:6.4.14"
+"@nativescript-community/audio@npm:6.4.15":
+  version: 6.4.15
+  resolution: "@nativescript-community/audio@npm:6.4.15"
   dependencies:
     "@nativescript-community/perms": "npm:^3.0.4"
-  checksum: 10/d1f501ff3eb36affe62c5cd8d66b6d030f8495de4f337a9a698941467953df110abe5cec6b82c9601fb3461eee18f97b51a3701bef95f0ab73f2f7ede148d8f3
+  checksum: 10/62daccc1c9533aec35495d462fc853e4a1ae2b9de7d82f7c555c9387c691c9fd8b951a6f137d65c7d4c64bf14a0b89b65d603bfb436ed0fc3822812f19ce01a3
   languageName: node
   linkType: hard
 
@@ -1109,7 +1109,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nativescript-community/gesturehandler@npm:2.1.0, @nativescript-community/gesturehandler@npm:^2.0.8, @nativescript-community/gesturehandler@npm:^2.1.0":
+"@nativescript-community/gesturehandler@npm:2.3.1":
+  version: 2.3.1
+  resolution: "@nativescript-community/gesturehandler@npm:2.3.1"
+  dependencies:
+    "@nativescript-community/observable": "npm:^2.0.10"
+  checksum: 10/447818b0041cd3e8c1d2fe3a95bc660da408f106cbc48da4dc977baf0f79c1981685d787d8bd7216d475f5ae31b7a6adfa36d88a575d6d2a34ab8888a34c8ffe
+  languageName: node
+  linkType: hard
+
+"@nativescript-community/gesturehandler@npm:^2.0.8, @nativescript-community/gesturehandler@npm:^2.1.0":
   version: 2.1.0
   resolution: "@nativescript-community/gesturehandler@npm:2.1.0"
   dependencies:
@@ -1118,7 +1127,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nativescript-community/https@npm:4.1.36, @nativescript-community/https@npm:^4.1.32":
+"@nativescript-community/https@npm:4.3.0":
+  version: 4.3.0
+  resolution: "@nativescript-community/https@npm:4.3.0"
+  checksum: 10/7106681b1bc56b4e6d0dc1b4894fc0943e8a812762491035d690bd8afea22bc3fce9778c903d1008f288fa21d8e4d513eee7444d43a06efbee36927b6e5551da
+  languageName: node
+  linkType: hard
+
+"@nativescript-community/https@npm:^4.1.32":
   version: 4.1.36
   resolution: "@nativescript-community/https@npm:4.1.36"
   checksum: 10/16152e2eea53708828c3c5edb7bc9ac2759349caf986ed71e30ef42c9081887987a33658192513dbb2249c32edea3aeab6c9665f74642eb6088a5ddf99384576
@@ -1170,12 +1186,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nativescript-community/preferences@npm:1.3.2":
-  version: 1.3.2
-  resolution: "@nativescript-community/preferences@npm:1.3.2"
+"@nativescript-community/preferences@npm:1.3.3":
+  version: 1.3.3
+  resolution: "@nativescript-community/preferences@npm:1.3.3"
   dependencies:
     "@nativescript-community/observable": "npm:^2.0.11"
-  checksum: 10/d5d8b3779bebbed1903ea3fe06c7695398c77eed11590aa0f53227b5b711bbdecc5c1b4f4b0addd0c10bf3726012d7f7d8ebfe208cfe4d5b424e100bb4c9dec9
+  checksum: 10/f5a05307d640acfa826a681a2a259dedfde23acc37788e644d4f9c68946b279a418fb651a1e31b17db9a9649d3b92313e9d5c7ff4d6a0e3190397a54d5fa0e6e
   languageName: node
   linkType: hard
 
@@ -1208,6 +1224,12 @@ __metadata:
   checksum: 10/ebac579d9bd37bc31a2cf2c46430d60ba0382d4009bc1519cf954e0dbca9f8180ab52a375a652f96d47a3bc6f904afe71f58d64fe461d958ba29083d1659fc18
   languageName: node
   linkType: hard
+
+"@nativescript-community/speech-transcription@portal:../speech-transcription/packages/speech-transcription::locator=root-workspace-0b6124%40workspace%3A.":
+  version: 0.0.0-use.local
+  resolution: "@nativescript-community/speech-transcription@portal:../speech-transcription/packages/speech-transcription::locator=root-workspace-0b6124%40workspace%3A."
+  languageName: node
+  linkType: soft
 
 "@nativescript-community/sqlite-bridge@npm:4.1.2":
   version: 4.1.2
@@ -1266,7 +1288,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nativescript-community/text@npm:1.6.25, @nativescript-community/text@npm:^1.5.2, @nativescript-community/text@npm:^1.5.33, @nativescript-community/text@npm:^1.6.24, @nativescript-community/text@npm:^1.6.25":
+"@nativescript-community/text@npm:1.7.1":
+  version: 1.7.1
+  resolution: "@nativescript-community/text@npm:1.7.1"
+  checksum: 10/16fcfdfb6c47c6b8117605c6c2723994b9968596f51a0a0090aef9744cb8c66c1e17c518ab90268f7eb4475729beeeb93f994996f92bbf1fe89e1b7bf712dbb9
+  languageName: node
+  linkType: hard
+
+"@nativescript-community/text@npm:^1.5.2, @nativescript-community/text@npm:^1.5.33, @nativescript-community/text@npm:^1.6.24, @nativescript-community/text@npm:^1.6.25":
   version: 1.6.25
   resolution: "@nativescript-community/text@npm:1.6.25"
   checksum: 10/e96d19f65d7649f92b81bb9ab7b3140d9dbaca1a27ffbd212397461f7c4ae8511189d7bfe9ad8126cd779f07250b95795aec6d87b46f9b8fd2bb236d31638078
@@ -1280,85 +1309,85 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-activityindicator@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-activityindicator@npm:1.6.5"
+"@nativescript-community/ui-activityindicator@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-activityindicator@npm:1.13.1"
   dependencies:
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/2fb1cd8c4594459d70dd6f6c4f67dd5339bfeefba10561b31798dbfff4a0ea07a2425470bb919f4d1072b841f5992bc3d62d558634e82379844fa1769a45c4c3
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/3415e175a9dda77c944e7dde88d3dfc981cc978f5e5391b16b418621896b82f9d6818230899afa131775549c4974f545a1ee9e5dc6cccfffdc7dd0f404b8c462
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-bottomsheet@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-bottomsheet@npm:1.6.5"
+"@nativescript-community/ui-bottomsheet@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-bottomsheet@npm:1.13.1"
   dependencies:
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/f9f48cc08eb0c7dc7f7194802be666b5e5a6b4011f922d8174d2d3734c7c400a07429e4ad0aa45e69638a38d259a768641be5d70b7b52d29c5d53c5ae9457301
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/3e9ad28dc0008d7bacb23fd501183c677e5599fbe399723e228bb34ebc52ad537072b80255f5f482a784d722e2536808f12e7617b6b7cb935d7fef39cc1f86f7
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-button@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-button@npm:1.6.5"
+"@nativescript-community/ui-button@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-button@npm:1.13.1"
   dependencies:
     "@nativescript-community/text": "npm:^1.5.2"
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/8f506da30404259d55bebf1417fb70bb3c9768227b99dd5fce88ae431600758a006f3cac080658274f0fc5b51c3c7ad0314ae21f729103ca07b9b02069c3602c
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/8731b3567510efa4575e5db957fc3a4d478f9765d2440d8011f462a2f5db73bb457fdcfbe728a22d3e60e37e1ee37aaefbce79225842eac200f132316990b480
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-canvas@npm:4.6.57, @nativescript-community/ui-canvas@npm:^4.6.57":
-  version: 4.6.57
-  resolution: "@nativescript-community/ui-canvas@npm:4.6.57"
+"@nativescript-community/ui-canvas@npm:4.7.2, @nativescript-community/ui-canvas@npm:^4.7.2":
+  version: 4.7.2
+  resolution: "@nativescript-community/ui-canvas@npm:4.7.2"
   dependencies:
     "@nativescript-community/arraybuffers": "npm:^1.1.5"
-  checksum: 10/a5ed42504e31c724c550d867d88fc7e28d454a7a385d7e75faf5234de3a2c66fe8a642db1dae9e9548265ea303051b144e5f504cc64e41abb9aad1d8df880558
+  checksum: 10/48fc93d21acc1235aa8470871bb0e396f5eb72947128690fc992537a47321807431d286186c8052ffa5470b53d201ba116b393192f287a163453450eda2b3096
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-canvaslabel@npm:1.2.60":
-  version: 1.2.60
-  resolution: "@nativescript-community/ui-canvaslabel@npm:1.2.60"
+"@nativescript-community/ui-canvaslabel@npm:1.3.2":
+  version: 1.3.2
+  resolution: "@nativescript-community/ui-canvaslabel@npm:1.3.2"
   dependencies:
     "@nativescript-community/text": "npm:^1.6.24"
-    "@nativescript-community/ui-canvas": "npm:^4.6.57"
-  checksum: 10/93c98ea6243e9835e2dd10cf31a4e2edd82aa782148779bf26e5f44006b5eee4d5a2788a8b6173e4cae4c42768eb57c17b138ebd058f5748b5212179daa81b9b
+    "@nativescript-community/ui-canvas": "npm:^4.7.2"
+  checksum: 10/770c364d8382afbf9f7c888bc19fe19724419e459fe7cb9881ebc64a6291a35e8ee8a481cdaf971d60e0ad0aa6c377f9c36f2b9f5ea250bc644c7f65a2316608
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-checkbox@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-checkbox@npm:1.6.5"
+"@nativescript-community/ui-checkbox@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-checkbox@npm:1.13.1"
   dependencies:
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/144e2c15ebeb9c754910fe7142d090bde89d22227fe9424ff18a363452bd0211a1b9e66498c462efc2505ef287c95c2200eba70d642d998677a17470f2777be4
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/e281cebaa1a8f5279c5adc670f7af6f0f76494192a5da990768d28fe976b2801e432c3aa7008bb9ae39c04a97d9d7a12fd8af3a51c78557b449a44ff48eb20c5
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-collectionview-swipemenu@npm:6.1.3":
-  version: 6.1.3
-  resolution: "@nativescript-community/ui-collectionview-swipemenu@npm:6.1.3"
+"@nativescript-community/ui-collectionview-swipemenu@npm:6.5.0":
+  version: 6.5.0
+  resolution: "@nativescript-community/ui-collectionview-swipemenu@npm:6.5.0"
   dependencies:
     "@nativescript-community/class-mixins": "npm:^1.0.0"
-    "@nativescript-community/ui-collectionview": "npm:^6.1.3"
-    "@nativescript-community/ui-drawer": "npm:^0.1.31"
-  checksum: 10/23daa95d5b0239ca2ea28de1cef26b1dd4289efbcfe70fe4cdae4cf0e503e991fe2ab811607d5a7b8073e13e22448e0ce5e41544609d08d4f819655bae16dae6
+    "@nativescript-community/ui-collectionview": "npm:^6.5.0"
+    "@nativescript-community/ui-drawer": "npm:^0.2.0"
+  checksum: 10/66ef6a1b6c39f94a2d655383da2c10b361e9550f53474599cc6e27139605972637d9ae93b81f0baf1992aa24110b6715a2e6d01498e159f173fc03935de85efa
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-collectionview@npm:6.1.3, @nativescript-community/ui-collectionview@npm:^6.1.3":
-  version: 6.1.3
-  resolution: "@nativescript-community/ui-collectionview@npm:6.1.3"
+"@nativescript-community/ui-collectionview@npm:6.5.0, @nativescript-community/ui-collectionview@npm:^6.5.0":
+  version: 6.5.0
+  resolution: "@nativescript-community/ui-collectionview@npm:6.5.0"
   dependencies:
     "@nativescript-community/arraybuffers": "npm:^1.1.5"
-  checksum: 10/ed410daa716ddb22adb6aceb268e7bc286135278007ec90bae63c47887bcd2c6d636af8ec86ab0672a3c4be4ddae6fa17fd4a3dd5532669360ebb7270e4061f5
+  checksum: 10/434b93e347ee8662f9df151496fad26017050208d0be0226fb2f24f8cfe0c89462f753e9a0a592efb2c9680f542216fa8d769dfbc4917c695e8085b9ca75f1b8
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-core@npm:1.6.5, @nativescript-community/ui-core@npm:^1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-core@npm:1.6.5"
+"@nativescript-community/ui-core@npm:1.13.1, @nativescript-community/ui-core@npm:^1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-core@npm:1.13.1"
   dependencies:
     "@nativescript-community/text": "npm:^1.6.25"
   peerDependencies:
@@ -1366,17 +1395,17 @@ __metadata:
   peerDependenciesMeta:
     "@nativescript-community/text":
       optional: true
-  checksum: 10/f562efdfe7035a75c3132c66290554275464804854e401fc796117cb2ec4424d74ddab1bd3c8c976d074141b4ff5a7ac417177fca11c63f9f27d50a14eee0aed
+  checksum: 10/b5f808c4c8beefeb00287a39f551fd25628123ffc7a4ed85fd340261b2f5e395ec8eab5e98721c71ff9023213434a891f6190c96c98194ff15b8523e603e0c70
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-dialogs@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-dialogs@npm:1.6.5"
+"@nativescript-community/ui-dialogs@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-dialogs@npm:1.13.1"
   dependencies:
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-    "@nativescript-community/ui-textfield": "npm:^1.6.5"
-  checksum: 10/f5d7d31fc84cafb4b04f132aa3a375277f577ad2cbd3b9b91c838751326614731d10d5052bc3ff4f7950840215508219c44c62659f228ac52d192a820243917b
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+    "@nativescript-community/ui-textfield": "npm:^1.13.1"
+  checksum: 10/735c6ffeac3f9c49ec9758c53106f42be4092a6cf81d3317153974439d7aa0606833f41270aaa25b480bc15a5370a2ad8cef8a5f08c9bfa0fbeb1f38bb6835b5
   languageName: node
   linkType: hard
 
@@ -1389,37 +1418,37 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-drawer@npm:0.1.32, @nativescript-community/ui-drawer@npm:^0.1.31":
-  version: 0.1.32
-  resolution: "@nativescript-community/ui-drawer@npm:0.1.32"
+"@nativescript-community/ui-drawer@npm:0.2.0, @nativescript-community/ui-drawer@npm:^0.2.0":
+  version: 0.2.0
+  resolution: "@nativescript-community/ui-drawer@npm:0.2.0"
   dependencies:
     "@nativescript-community/gesturehandler": "npm:^2.0.8"
-  checksum: 10/15cf82db7e84a57199c884e23262dd2b6e1f6e3e8ce66084900e4cf8312cbf9ae5b58696b39fbd876a4052ae246753ed4addd3530788570743bd51787287304d
+  checksum: 10/84e09ed66472331b799656650d01b96d22158ced8ccc0a6d469e168ada8a094b1cc1657716f61f9ace70e1bdb5b66184c65e4b5e142a6ae1cbd77726be9a5c75
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-image-colorfilter@npm:5.1.1":
-  version: 5.1.1
-  resolution: "@nativescript-community/ui-image-colorfilter@npm:5.1.1"
+"@nativescript-community/ui-image-colorfilter@npm:5.2.2":
+  version: 5.2.2
+  resolution: "@nativescript-community/ui-image-colorfilter@npm:5.2.2"
   dependencies:
-    "@nativescript-community/ui-image": "npm:^5.1.1"
-  checksum: 10/6f9d00b90abbb2d415d130d8f4cf6601e0f5d4af4499147e6c63271d97a69476b527b2a275e051039f53935965fd09a82e717e20eb75d51bd5f6ce0a509bec10
+    "@nativescript-community/ui-image": "npm:^5.2.2"
+  checksum: 10/877cc422fd26979b36a79b9a41c054bce2deb0026004ada3c97f4ae002c0351211623d1c57a4f9029a9ef7d64dc623483b865d391a07d9111f445874eac6b7c2
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-image@npm:5.1.1, @nativescript-community/ui-image@npm:^5.1.1":
-  version: 5.1.1
-  resolution: "@nativescript-community/ui-image@npm:5.1.1"
-  checksum: 10/8aeea3f573fb095f7df7ab8f1eedeec1a9ba08e3e763a7083435b018010e9c4f80aac2e77c2e4ae3f217fe0d6b06860226a341c6615ef0cd09f27def01188b69
+"@nativescript-community/ui-image@npm:5.2.2, @nativescript-community/ui-image@npm:^5.2.2":
+  version: 5.2.2
+  resolution: "@nativescript-community/ui-image@npm:5.2.2"
+  checksum: 10/0c96951a0522db580d01da8b038203e3576377b5a84f3b84170ca6ffb47f2ce807b83ccbca264edf89107e78de6705b43cac2b2e4a5c1ca0e231c562066f3648
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-label@npm:2.0.5":
-  version: 2.0.5
-  resolution: "@nativescript-community/ui-label@npm:2.0.5"
+"@nativescript-community/ui-label@npm:2.2.0":
+  version: 2.2.0
+  resolution: "@nativescript-community/ui-label@npm:2.2.0"
   dependencies:
     "@nativescript-community/text": "npm:^1.6.25"
-  checksum: 10/a983781a3b965b6b7ba74d5c598fcc5b96bbf00a718b48ff472410832af392cc51bf6956ff7d8ecaca898dd3f41ef08fbb79f24bbc9ee453cfcaba9c3d455d67
+  checksum: 10/239918c6bfd05f3fd3eac4c8bcb5cad39980c28d85e81e592e94aaea7f0cf2fe474e350aaaa6191a7b2fcb89aa62f25653cd05da5a793553e97cb4b5f30333ab
   languageName: node
   linkType: hard
 
@@ -1430,35 +1459,35 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-pager@npm:14.2.2":
-  version: 14.2.2
-  resolution: "@nativescript-community/ui-pager@npm:14.2.2"
-  checksum: 10/30db3699ba6389512867d29f3d5c4c203daa4bbe37b0f5332831a33e99ea3767bcc02a27091f980552fa92fda374f8d852cfcdfd03b5e08c08f7736b84ba8ef4
+"@nativescript-community/ui-pager@npm:14.4.1":
+  version: 14.4.1
+  resolution: "@nativescript-community/ui-pager@npm:14.4.1"
+  checksum: 10/05d223f12d41c6d324d0743e9e828f2936ee276a28c4e630f56d18e687f2961f23860762d49b045e1ae293b14d051a9c6e611be799d8ad25242aad5d65ee5308
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-persistent-bottomsheet@npm:0.1.17":
-  version: 0.1.17
-  resolution: "@nativescript-community/ui-persistent-bottomsheet@npm:0.1.17"
+"@nativescript-community/ui-persistent-bottomsheet@npm:0.2.0":
+  version: 0.2.0
+  resolution: "@nativescript-community/ui-persistent-bottomsheet@npm:0.2.0"
   dependencies:
     "@nativescript-community/gesturehandler": "npm:^2.1.0"
-  checksum: 10/6ea27f44dd9538cc22e3b07ec3dddb0048812811941ba20a780050d17db0d1fde8d7f562817ad22816a4eafb775da40100f607cc7b3582d6b2c33c2ccda9af39
+  checksum: 10/6496e2c5672fe1d98422be0f41cc3da484eaadb7cfd445c25e51353bcfb21008f3e7936cf50c29ac2b23c033685650fdae6d0d161f5842d6b1fc099ee9feab16
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-popover@npm:0.1.22":
-  version: 0.1.22
-  resolution: "@nativescript-community/ui-popover@npm:0.1.22"
-  checksum: 10/9e80c03656ca129784ac7eee8f133885cd62735f31ec4defda59610652d85a5663e6a45e19d35a40922bd05b74c00a85643ea2d804840bf0f059b47a618e26f2
+"@nativescript-community/ui-popover@npm:0.3.0":
+  version: 0.3.0
+  resolution: "@nativescript-community/ui-popover@npm:0.3.0"
+  checksum: 10/95b1df215292befd3c3024dce7d8498086642ade98b18823a7c3ba8443dc54e46ae008f743bf7e08d83774a462a8e6f7cc8124f43f28cbf59591fc3becacebd8
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-progress@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-progress@npm:1.6.5"
+"@nativescript-community/ui-progress@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-progress@npm:1.13.1"
   dependencies:
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/41b4c369c7bf8c51d431aa3172ef1c4ca036d42f530081ecc3659a37a8a49cc97ab6c987a8711ae3b7a8f9383ddfd8321defa9cf24fb7b361aa44ea811e65716
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/d366ea9798fe8eb0945d8a6577b18bbb4ad4e0e73e1836f1322a4e37fb7aef40d58b731c2fa574c23c00f8147f52ebdcf62133727da77e440832bc57ec70f1d1
   languageName: node
   linkType: hard
 
@@ -1469,59 +1498,59 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-slider@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-slider@npm:1.6.5"
+"@nativescript-community/ui-slider@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-slider@npm:1.13.1"
   dependencies:
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/e1c6afb3ccfd5e39cdf188b5e42cb43677caf8157eeddd529feca31e457b5ef798365730e79efec9613aeb4397b6b8ac995d23fb97a23199d598c275753fc31e
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/abed0a167197b3227655e3b7e1b55d8a4f5ca69f488bd1c93671a43db1e2620d73fc10685047bdebaac2bf91de37c735d3a9a33639c0cdd3a7b576bc216729d0
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-snackbar@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-snackbar@npm:1.6.5"
+"@nativescript-community/ui-snackbar@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-snackbar@npm:1.13.1"
   dependencies:
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/0fe642d73e835f0a06d6bc4ab9677ab9658caadf4c006a6def2251aaaafe58a1920cb61c5bf3e0eae8558cd16f3b4c6f53c68dadd3542c374f653c7a8242b916
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/5239db53b5e86184623e56eeea1f27bfba5272c3b9dc3d4945a472e8164a16974101f78f485d202bacf18aa3ebe09062a8e0f2068f7d909274a5890189fb137a
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-switch@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-switch@npm:1.6.5"
+"@nativescript-community/ui-switch@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-switch@npm:1.13.1"
   dependencies:
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/fa78621586d350f73e4c86b752bc9a505b144edb49e52324a59a455d23a405980fcbb1ae141cb02ad0ba86f43a63da232ec0dfb7f0aedc6932d5a0491d76035e
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/096ec9d1f537ce212b32d8fb880d45182649f3864d6e9721f2119c384833e957656bf76a97aab21da25226fe431deaa15584f8cf0852e9c6e88ea50f3cb6e2d3
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-textfield@npm:1.6.5, @nativescript-community/ui-textfield@npm:^1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-textfield@npm:1.6.5"
-  dependencies:
-    "@nativescript-community/text": "npm:^1.5.33"
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/d966ba6bdd597c0e3dabd2c154c3ff318c228b1dc309d52ad075f1f563ed566880185bb8cc52509b5d968fb1d1fd71888d477a88f5a26fda8ead65fdb788c57b
-  languageName: node
-  linkType: hard
-
-"@nativescript-community/ui-textview@npm:1.6.5":
-  version: 1.6.5
-  resolution: "@nativescript-community/ui-textview@npm:1.6.5"
+"@nativescript-community/ui-textfield@npm:1.13.1, @nativescript-community/ui-textfield@npm:^1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-textfield@npm:1.13.1"
   dependencies:
     "@nativescript-community/text": "npm:^1.5.33"
-    "@nativescript-community/ui-core": "npm:^1.6.5"
-  checksum: 10/566c6299a5604bd5672e4259eac04f94523ac07ac43950def5f7b092b2d90f5b01ac6ddbb40f2baea0afc67c71a3984d2c518af64e79fcb4d61d2cc60fb82aec
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/c9ad955751d6e15289ac1662710208e0e0a5853e14c9b19ed3fb13fe1b6c71fd7b146ba57f09d9f34f38e018a311a716556acac74e23a07422b931c1c24c3c1c
   languageName: node
   linkType: hard
 
-"@nativescript-community/ui-webview@npm:1.7.0":
-  version: 1.7.0
-  resolution: "@nativescript-community/ui-webview@npm:1.7.0"
+"@nativescript-community/ui-textview@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-textview@npm:1.13.1"
+  dependencies:
+    "@nativescript-community/text": "npm:^1.5.33"
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/ea6ee743e9caa0566f5e9cff8069ab6f00c9285b51598330bb07bfff7a46544b5f7ab971caff6f6b65b216c9d4f7f5fbccc29b6151b95a212e5a31bf2a33f7fc
+  languageName: node
+  linkType: hard
+
+"@nativescript-community/ui-webview@npm:1.8.0":
+  version: 1.8.0
+  resolution: "@nativescript-community/ui-webview@npm:1.8.0"
   dependencies:
     url: "npm:^0.11.0"
-  checksum: 10/79d2e7e1f4098358e20dbd9afcee70b5ee425c9ada80d9a93c8f0f80c6a61357b85ae9c156733f14e5389dff069304208d1fc13d29faf018d9bce387f44463b2
+  checksum: 10/fe2fd308daf627839144533d10bd17af64a279e466d24ac1f64b7493446b0c07b636cde1c7d500b05a66f06d67be29bb8dd6aecf7e7289ada635cd329a23dc15
   languageName: node
   linkType: hard
 
@@ -4575,17 +4604,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"css-what@npm:^6.1.0":
-  version: 6.2.2
-  resolution: "css-what@npm:6.2.2"
-  checksum: 10/3c5a53be94728089bd1716f915f7f96adde5dd8bf374610eb03982266f3d860bf1ebaf108cda30509d02ef748fe33eaa59aa75911e2c49ee05a85ef1f9fb5223
-  languageName: node
-  linkType: hard
-
 "css-what@npm:^7.0.0":
   version: 7.0.0
   resolution: "css-what@npm:7.0.0"
   checksum: 10/253c3013f8aee74b60d7d5c60bc62f3151a32f59ec6a9cc74527bb514d3aa746466f81fc10d57d85c58ee777d6e82eced7c5733a2181a884458dfc134518afab
+  languageName: node
+  linkType: hard
+
+"css-what@npm:^8.1.0":
+  version: 8.1.0
+  resolution: "css-what@npm:8.1.0"
+  checksum: 10/fd80af2ba90e3cb90d2d258c1a54565c4a6c627d652a9834adcee4bbc895bdd9b9cc68b5b640d4e06a5c8f01235fc78e23e35408266ea7b9e76063d1ddae8d10
   languageName: node
   linkType: hard
 
@@ -4705,10 +4734,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dayjs@npm:1.11.20":
-  version: 1.11.20
-  resolution: "dayjs@npm:1.11.20"
-  checksum: 10/5347533f21a55b8bb1b1ef559be9b805514c3a8fb7e68b75fb7e73808131c59e70909c073aa44ce8a0d159195cd110cdd4081cf87ab96cb06fee3edacae791c6
+"dayjs@npm:1.11.23":
+  version: 1.11.23
+  resolution: "dayjs@npm:1.11.23"
+  checksum: 10/61d29544ca1553369f75541b5abf9c1bb6a978991498923a2d5721c9df3eca513b2c15ff5534de6930dc553de5d6f2b8f8047149f3528df906b21f51df637463
   languageName: node
   linkType: hard
 
@@ -8738,7 +8767,7 @@ __metadata:
   resolution: "root-workspace-0b6124@workspace:."
   dependencies:
     "@akylas/kiss-orm": "npm:2.1.14"
-    "@akylas/nativescript": "npm:9.1.4"
+    "@akylas/nativescript": "npm:9.2.3"
     "@akylas/nativescript-app-tools": "file:tools"
     "@akylas/nativescript-app-utils": "npm:2.2.15"
     "@akylas/nativescript-inapp-purchase": "npm:0.0.5"
@@ -8748,58 +8777,59 @@ __metadata:
     "@mdi/font": "npm:7.4.47"
     "@nativescript-community/additween": "npm:4.0.9"
     "@nativescript-community/arraybuffers": "npm:1.1.5"
-    "@nativescript-community/audio": "npm:6.4.14"
+    "@nativescript-community/audio": "npm:6.4.15"
     "@nativescript-community/css-theme": "npm:1.2.14"
     "@nativescript-community/extendedinfo": "npm:1.3.1"
-    "@nativescript-community/gesturehandler": "npm:2.1.0"
-    "@nativescript-community/https": "npm:4.1.36"
+    "@nativescript-community/gesturehandler": "npm:2.3.1"
+    "@nativescript-community/https": "npm:4.3.0"
     "@nativescript-community/l": "npm:4.3.12"
     "@nativescript-community/licenses": "npm:2.0.9"
     "@nativescript-community/observable": "npm:2.0.11"
     "@nativescript-community/perms": "npm:3.0.12"
-    "@nativescript-community/preferences": "npm:1.3.2"
+    "@nativescript-community/preferences": "npm:1.3.3"
     "@nativescript-community/sentry": "npm:5.0.0"
+    "@nativescript-community/speech-transcription": "npm:0.0.1"
     "@nativescript-community/sqlite-bridge": "npm:4.1.2"
     "@nativescript-community/sqlite-core": "npm:4.1.2"
     "@nativescript-community/sqlite-napi": "npm:4.1.2"
     "@nativescript-community/sqlite-shared-engine": "npm:4.1.2"
     "@nativescript-community/svelte-native": "npm:1.0.32"
     "@nativescript-community/systemui": "npm:1.1.26"
-    "@nativescript-community/text": "npm:1.6.25"
+    "@nativescript-community/text": "npm:1.7.1"
     "@nativescript-community/texttospeech": "npm:3.1.3"
-    "@nativescript-community/ui-activityindicator": "npm:1.6.5"
-    "@nativescript-community/ui-bottomsheet": "npm:1.6.5"
-    "@nativescript-community/ui-button": "npm:1.6.5"
-    "@nativescript-community/ui-canvas": "npm:4.6.57"
-    "@nativescript-community/ui-canvaslabel": "npm:1.2.60"
-    "@nativescript-community/ui-checkbox": "npm:1.6.5"
-    "@nativescript-community/ui-collectionview": "npm:6.1.3"
-    "@nativescript-community/ui-collectionview-swipemenu": "npm:6.1.3"
-    "@nativescript-community/ui-core": "npm:1.6.5"
-    "@nativescript-community/ui-dialogs": "npm:1.6.5"
+    "@nativescript-community/ui-activityindicator": "npm:1.13.1"
+    "@nativescript-community/ui-bottomsheet": "npm:1.13.1"
+    "@nativescript-community/ui-button": "npm:1.13.1"
+    "@nativescript-community/ui-canvas": "npm:4.7.2"
+    "@nativescript-community/ui-canvaslabel": "npm:1.3.2"
+    "@nativescript-community/ui-checkbox": "npm:1.13.1"
+    "@nativescript-community/ui-collectionview": "npm:6.5.0"
+    "@nativescript-community/ui-collectionview-swipemenu": "npm:6.5.0"
+    "@nativescript-community/ui-core": "npm:1.13.1"
+    "@nativescript-community/ui-dialogs": "npm:1.13.1"
     "@nativescript-community/ui-document-picker": "npm:1.1.29"
-    "@nativescript-community/ui-drawer": "npm:0.1.32"
-    "@nativescript-community/ui-image": "npm:5.1.1"
-    "@nativescript-community/ui-image-colorfilter": "npm:5.1.1"
-    "@nativescript-community/ui-label": "npm:2.0.5"
+    "@nativescript-community/ui-drawer": "npm:0.2.0"
+    "@nativescript-community/ui-image": "npm:5.2.2"
+    "@nativescript-community/ui-image-colorfilter": "npm:5.2.2"
+    "@nativescript-community/ui-label": "npm:2.2.0"
     "@nativescript-community/ui-lottie": "npm:5.0.11"
-    "@nativescript-community/ui-pager": "npm:14.2.2"
-    "@nativescript-community/ui-persistent-bottomsheet": "npm:0.1.17"
-    "@nativescript-community/ui-popover": "npm:0.1.22"
-    "@nativescript-community/ui-progress": "npm:1.6.5"
+    "@nativescript-community/ui-pager": "npm:14.4.1"
+    "@nativescript-community/ui-persistent-bottomsheet": "npm:0.2.0"
+    "@nativescript-community/ui-popover": "npm:0.3.0"
+    "@nativescript-community/ui-progress": "npm:1.13.1"
     "@nativescript-community/ui-share-file": "npm:1.3.3"
-    "@nativescript-community/ui-slider": "npm:1.6.5"
-    "@nativescript-community/ui-snackbar": "npm:1.6.5"
-    "@nativescript-community/ui-switch": "npm:1.6.5"
-    "@nativescript-community/ui-textfield": "npm:1.6.5"
-    "@nativescript-community/ui-textview": "npm:1.6.5"
-    "@nativescript-community/ui-webview": "npm:1.7.0"
+    "@nativescript-community/ui-slider": "npm:1.13.1"
+    "@nativescript-community/ui-snackbar": "npm:1.13.1"
+    "@nativescript-community/ui-switch": "npm:1.13.1"
+    "@nativescript-community/ui-textfield": "npm:1.13.1"
+    "@nativescript-community/ui-textview": "npm:1.13.1"
+    "@nativescript-community/ui-webview": "npm:1.8.0"
     "@nativescript/android-quickjs-ng": "npm:9.0.0-alpha.5"
     "@nativescript/core": "npm:9.1.4"
     "@nativescript/email": "npm:^2.1.0"
     "@nativescript/ios": "npm:9.1.1"
     "@nativescript/zip": "npm:7.0.1"
-    dayjs: "npm:1.11.20"
+    dayjs: "npm:1.11.23"
     filesize: "npm:10.1.6"
     make-error: "npm:1.3.6"
     merge-properties-files: "npm:^1.1.6"
