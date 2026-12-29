@@ -2,7 +2,7 @@
     import { lc } from '@nativescript-community/l';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { Pager } from '@nativescript-community/ui-pager';
-    import { ApplicationSettings, Color, EventData, GridLayout, Image, Page, Screen, SwipeDirection, View } from '@nativescript/core';
+    import { ApplicationSettings, Color, EventData, GridLayout, Image, Page, Screen, SwipeDirection, TouchGestureEventData, Utils, View } from '@nativescript/core';
     import { debounce } from '@nativescript/core/utils';
     import { onDestroy, onMount } from 'svelte';
     import { Template } from '@nativescript-community/svelte-native/components';
@@ -40,7 +40,6 @@
     import { Label } from '@nativescript-community/ui-label';
     import PlayerSurface from '~/components/player/PlayerSurface.svelte';
     import LyricsView from '~/components/player/LyricsView.svelte';
-    import WavySeekBar from '~/components/player/WavySeekBar.svelte';
     import { DEFAULT_TRANSCRIPTION, SETTINGS_TRANSCRIPTION } from '~/utils/constants';
 
     const PAGER_PAGE_PADDING = 16;
@@ -97,6 +96,29 @@
     let items: Item[] = [];
     let selectedStageIndex = 0;
     let currentTime = 0;
+    // position shown while the finger is on the progress, the seek happens on release
+    let dragProgress: number = null;
+    function onSeekTouch(event: TouchGestureEventData) {
+        if (__ANDROID__ && event.action !== 'up') {
+            // keeps the seek gesture away from parent scrolling and back gestures
+            event.view.parent?.nativeViewProtected?.requestDisallowInterceptTouchEvent(true);
+        }
+        const value = Math.max(0, Math.min(100, (event.getX() / Utils.layout.toDeviceIndependentPixels(event.view.getMeasuredWidth())) * 100));
+        switch (event.action) {
+            case 'down':
+            case 'move':
+                dragProgress = value;
+                break;
+            case 'up':
+                dragProgress = null;
+                onSliderChange({ value });
+                break;
+            case 'cancel':
+                dragProgress = null;
+                break;
+        }
+    }
+
     // lyrics follow the position inside the audio file being played
     let audioTime = 0;
     let audioPath: string;
@@ -630,16 +652,19 @@
                     on:tap={onDescriptionTap} />
             </stacklayout>
 
-            <WavySeekBar
-                activeColor={isEInk ? 'black' : colorPrimary}
-                flat={isEInk}
-                margin="0 20 0 20"
-                playing={state === 'playing'}
-                {progress}
-                row={3}
-                trackColor={isEInk ? 'lightgray' : colorSecondaryContainer}
-                verticalAlignment="bottom"
-                on:seek={(event) => onSliderChange({ value: event.detail })} />
+            <gridlayout height={44} margin="0 20 0 20" row={3} verticalAlignment="bottom" on:touch={onSeekTouch}>
+                <progress
+                    backgroundColor={isEInk ? 'lightgray' : colorSecondaryContainer}
+                    borderRadius={4}
+                    color={isEInk ? 'black' : colorPrimary}
+                    height={8}
+                    isUserInteractionEnabled={false}
+                    maxValue={100}
+                    padding={0}
+                    value={dragProgress ?? progress}
+                    verticalAlignment="center"
+                    wavy={state === 'playing' && !isEInk} />
+            </gridlayout>
             <canvaslabel color={isEInk ? 'black' : colorOnSurfaceVariant} fontSize={14} height={18} margin="0 28 0 28" row={4}>
                 <cspan text={formatDuration(currentTime, 'mm:ss')} verticalAlignment="bottom" />
                 <cspan paddingRight={2} text={playingInfo && formatDuration(playingInfo.duration, 'mm:ss')} textAlignment="right" verticalAlignment="bottom" />

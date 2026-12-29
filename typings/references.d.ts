@@ -10,3 +10,10 @@ declare const TEST_PARENTAL_GATE: boolean;
 declare const PODCAST_INDEX_KEY: string;
 declare const PODCAST_INDEX_SECRET: string;
 declare const START_ACCESSIBILITY: boolean;
+
+declare namespace svelteNative.JSX {
+    interface ProgressAttributes {
+        /** @nativescript-community/ui-progress, Android Material 3 Expressive wavy indicator */
+        wavy?: boolean;
+    }
+}
