@@ -3,7 +3,6 @@
     import { CollectionView } from '@nativescript-community/ui-collectionview';
     import { createNativeAttributedString } from '@nativescript-community/ui-label';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
-    import { VerticalPosition } from '@nativescript-community/ui-popover';
     import { ApplicationSettings, File, NavigatedData, ObservableArray, Page, Utils } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { closeModal, fade } from '@shared/utils/svelte/ui';
@@ -11,14 +10,18 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import CActionBar from '@shared/components/CActionBar.svelte';
+    import PillButton from '~/components/common/PillButton.svelte';
+    import { syncObservableArray } from '~/utils/observableArray';
     import SelectedIndicator from '~/components/common/SelectedIndicator.svelte';
+    import { getFreeStorageBytes } from '~/utils/storage';
+    import { filesize } from 'filesize';
     import { l, lc } from '~/helpers/locale';
     import { colorTheme, isEInk, onThemeChanged } from '~/helpers/theme';
     import { RemoteContent, RemoteContentProvider } from '~/models/Pack';
     import { request } from '~/services/api';
     import { documentsService } from '~/services/documents';
     import { RMUH_URL, SETTINGS_REMOTE_SOURCES } from '~/utils/constants';
-    import { showPopoverMenu, showSettings } from '~/utils/ui';
+    import { showSettings } from '~/utils/ui';
     import { actionBarButtonHeight, colors, fontScale, windowInset } from '~/variables';
     import ActionBarSearch from '@shared/components/ActionBarSearch.svelte';
     import { openUrl } from '@akylas/nativescript/utils';
@@ -40,6 +43,7 @@
         colorOnSurfaceVariant,
         colorOutline,
         colorOutlineVariant,
+        colorPrimary,
         colorPrimaryContainer,
         colorSurface,
         colorSurfaceContainer,
@@ -62,8 +66,30 @@
     let webView: NativeViewElementNode<AWebView>;
     let search: ActionBarSearch;
     let loading = false;
-    let sources: RemoteContentProvider[] = JSON.parse(ApplicationSettings.getString(SETTINGS_REMOTE_SOURCES, '[]')) as RemoteContentProvider[];
-    let currentRemoteSource: RemoteContentProvider = sources[0];
+    // the chips: the sources, then the button to add one (no source)
+    const sourceChips = new ObservableArray<RemoteContentProvider | null>();
+    let sourcesChipsView: NativeViewElementNode<CollectionView>;
+    function loadSources() {
+        const sources = JSON.parse(ApplicationSettings.getString(SETTINGS_REMOTE_SOURCES, '[]')) as RemoteContentProvider[];
+        syncObservableArray<RemoteContentProvider | null>(sourceChips, [...sources, null], (source) => source?.url ?? null);
+        return sources;
+    }
+    let currentRemoteSource: RemoteContentProvider = loadSources()[0];
+
+    let freeStorage: string = null;
+    let usedStorage: string = null;
+    let usedRatio = 0;
+    async function updateStorage() {
+        const free = getFreeStorageBytes();
+        if (free === undefined) {
+            return;
+        }
+        const packs = await documentsService.packRepository.findPacks({});
+        const used = packs.reduce((acc, pack) => acc + (pack.size && !isNaN(pack.size) ? pack.size : 0), 0);
+        freeStorage = filesize(free, { output: 'string', round: 0 });
+        usedStorage = filesize(used, { output: 'string', round: 1 });
+        usedRatio = used / (used + free);
+    }
 
     const viewStyle: string = ApplicationSettings.getString('packs_list_view_style', 'normal');
     const condensed = viewStyle === 'condensed';
@@ -132,9 +158,9 @@
     });
 
     async function onNavigatedTo(e: NavigatedData) {
-        DEV_LOG && console.log('onNavigatedTo', sources.length);
-        sources = JSON.parse(ApplicationSettings.getString(SETTINGS_REMOTE_SOURCES, '[]')) as RemoteContentProvider[];
-        currentRemoteSource = sources[0];
+        DEV_LOG && console.log('onNavigatedTo');
+        currentRemoteSource = loadSources()[0];
+        updateStorage();
         if (documentsService.started) {
             refresh();
         } else {
@@ -183,47 +209,47 @@
     }
     onThemeChanged(refreshCollectionView);
 
+    // a row of the design: a 64 cover, the title on two lines, the description, on a tonal card
     function getItemImageHeight(viewStyle) {
-        return (condensed ? 44 : 94) * $fontScale;
+        return 64 * $fontScale;
     }
     function getItemRowHeight(viewStyle) {
-        return condensed ? 80 : 150;
+        return 104;
     }
     function getImageMargin(viewStyle) {
-        return 10;
+        return 12;
+    }
+    function selectSourceChip(source: RemoteContentProvider) {
+        if (source !== currentRemoteSource) {
+            currentRemoteSource = source;
+            sourcesChipsView?.nativeView?.refreshVisibleItems();
+            refresh();
+        }
     }
 
     $: textPaint.color = colorOnBackground || 'black';
     $: textPaint.textSize = (condensed ? 11 : 14) * $fontScale;
 
-    function onCanvasDraw(item: Item, { canvas, object }: { canvas: Canvas; object: CanvasView }) {
+    function onCanvasDraw(item: Item, { canvas }: { canvas: Canvas; object: CanvasView }) {
         const w = canvas.getWidth();
         const h = canvas.getHeight();
-        // const w2 = w / 2;
-        // const h2 = h / 2;
-        const dx = 10 + getItemImageHeight(viewStyle) + 16;
-        textPaint.color = colorOnSurfaceVariant;
-        textPaint.color = colorOnBackground;
-        const topText = createNativeAttributedString({
-            spans: [
-                {
-                    fontSize: 16 * $fontScale,
-                    fontWeight: 'bold',
-                    lineBreak: 'end',
-                    lineHeight: 18 * $fontScale,
-                    text: item.pack.title
-                },
-                {
-                    fontSize: 14 * $fontScale,
-                    color: colorOnSurfaceVariant,
-                    lineHeight: (condensed ? 14 : 20) * $fontScale,
-                    text: '\n' + item.pack.description
-                }
-            ]
-        });
-        const staticLayout = new StaticLayout(topText, textPaint, w - dx - 10, LayoutAlignment.ALIGN_NORMAL, 1, 0, true, 'end', w - dx - 10, h - 20);
-        canvas.translate(dx, (condensed ? 0 : 0) + 10);
-        staticLayout.draw(canvas);
+        const dx = 12 + getItemImageHeight(viewStyle) + 14;
+        const textWidth = w - dx - 14;
+        textPaint.textSize = 18 * $fontScale;
+        textPaint.fontWeight = 'bold';
+        textPaint.color = isEInk ? 'black' : colorOnBackground;
+        const title = new StaticLayout(item.pack.title, textPaint, textWidth, LayoutAlignment.ALIGN_NORMAL, 1, 0, true, 'end', textWidth, 2 * 24 * $fontScale);
+        textPaint.fontWeight = 'normal';
+        textPaint.textSize = 15 * $fontScale;
+        textPaint.color = isEInk ? 'black' : colorOnSurfaceVariant;
+        const titleHeight = Math.min(title.getHeight(), 2 * 24 * $fontScale);
+        const description = new StaticLayout(item.pack.description || '', textPaint, textWidth, LayoutAlignment.ALIGN_NORMAL, 1, 0, true, 'end', textWidth, Math.max(h - 24 - titleHeight, 0));
+        canvas.save();
+        canvas.translate(dx, (h - titleHeight - Math.min(description.getHeight(), h - 24 - titleHeight)) / 2);
+        title.draw(canvas);
+        canvas.translate(0, titleHeight);
+        description.draw(canvas);
+        canvas.restore();
     }
 
     async function addSource() {
@@ -236,27 +262,6 @@
                     frame: 'download'
                 }
             );
-        } catch (error) {
-            showError(error);
-        }
-    }
-    async function selectSource(event) {
-        try {
-            const options = sources.map((s) => ({
-                ...s
-            }));
-            await showPopoverMenu({
-                options,
-                anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                props: {
-                    width: event.object.getMeasuredWidth()
-                },
-                onClose: (value) => {
-                    currentRemoteSource = value;
-                    refresh();
-                }
-            });
         } catch (error) {
             showError(error);
         }
@@ -359,17 +364,47 @@
 <frame id="download">
     <page bind:this={page} id="remoteList" actionBarHidden={true} on:navigatedTo={onNavigatedTo} on:navigatingFrom={() => search.unfocusSearch()}>
         <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,auto,*,auto">
-            <textfield
-                editable={false}
-                hint={lc('source')}
-                margin={10}
-                placeholder={lc('source')}
-                row={1}
-                text={currentRemoteSource?.name}
-                variant="outline"
-                visibility={currentRemoteSource ? 'visible' : 'collapsed'}
-                on:tap={(e) => selectSource(e)}
-            />
+            <gridlayout row={1} rows="56,auto" visibility={currentRemoteSource ? 'visible' : 'collapse'}>
+                <collectionView
+                    bind:this={sourcesChipsView}
+                    colWidth="auto"
+                    height={56}
+                    itemTemplateSelector={(item) => (item ? 'source' : 'add')}
+                    items={sourceChips}
+                    orientation="horizontal"
+                    paddingLeft={12}
+                    rowHeight={56}>
+                    <Template key="source" let:item>
+                        <PillButton
+                            kind={item === currentRemoteSource ? 'filled' : 'tonal'}
+                            margin="4 8 4 0"
+                            selected={item === currentRemoteSource}
+                            text={item.name}
+                            on:tap={() => selectSourceChip(item)} />
+                    </Template>
+                    <Template key="add">
+                        <PillButton accessibilityLabel={lc('add_source')} icon="lucide-plus" kind="outline" margin="4 8 4 0" on:tap={addSource} />
+                    </Template>
+                </collectionView>
+                <!-- the storage meter: what the stories use and what is left on the phone -->
+                <gridlayout columns="*,auto" margin="4 20 8 20" row={1} rows="auto,auto" visibility={freeStorage ? 'visible' : 'collapse'}>
+                    <label color={isEInk ? 'black' : colorOnSurfaceVariant} fontSize={14 * $fontScale} text={`${lc('on_this_phone')}: ${usedStorage}`} />
+                    <label col={1} color={isEInk ? 'black' : colorOnSurfaceVariant} fontSize={14 * $fontScale} text={`${freeStorage} ${lc('free')}`} />
+                    <progress
+                        backgroundColor={isEInk ? 'white' : colorSurfaceContainerHigh}
+                        borderColor="black"
+                        borderRadius={isEInk ? 0 : 3}
+                        borderWidth={isEInk ? 2 : 0}
+                        colSpan={2}
+                        color={isEInk ? 'black' : colorPrimary}
+                        height={isEInk ? 16 : 6}
+                        margin="6 0 0 0"
+                        maxValue={100}
+                        padding={0}
+                        row={1}
+                        value={usedRatio * 100} />
+                </gridlayout>
+            </gridlayout>
             <!-- {/if} -->
             <awebview
                 bind:this={webView}
@@ -384,8 +419,7 @@
                 on:loadFinished={onLoadFinished}
                 on:loadStarted={onLoadStarted}
                 on:loaded={onWebViewLoaded}
-                on:shouldOverrideUrlLoading={onShouldOverrideUrlLoading}
-            />
+                on:shouldOverrideUrlLoading={onShouldOverrideUrlLoading} />
             <collectionView
                 bind:this={collectionView}
                 iosOverflowSafeArea={true}
@@ -393,21 +427,26 @@
                 row={2}
                 rowHeight={getItemRowHeight(viewStyle) * $fontScale}
                 visibility={useWebView ? 'hidden' : 'visible'}
-                android:paddingBottom={$windowInset.bottom}
-            >
+                android:paddingBottom={$windowInset.bottom}>
                 <Template let:item>
-                    <canvasview class="card" borderWidth={viewStyle === 'card' || isEInk ? 1 : 0} on:tap={() => onItemTap(item)} on:draw={(e) => onCanvasDraw(item, e)}>
+                    <canvasview
+                        class="card"
+                        backgroundColor={isEInk ? 'transparent' : colorSurfaceContainer}
+                        borderColor="black"
+                        borderRadius={24}
+                        borderWidth={isEInk ? 2 : 0}
+                        on:tap={() => onItemTap(item)}
+                        on:draw={(e) => onCanvasDraw(item, e)}>
                         <image
-                            borderRadius={12}
+                            borderRadius={16}
                             decodeWidth={IMAGE_DECODE_WIDTH}
                             horizontalAlignment="left"
                             marginBottom={getImageMargin(viewStyle)}
-                            marginLeft={10}
+                            marginLeft={12}
                             marginTop={getImageMargin(viewStyle)}
                             src={item.pack.thumbs.medium}
                             stretch="aspectFill"
-                            width={getItemImageHeight(viewStyle)}
-                        />
+                            width={getItemImageHeight(viewStyle)} />
                         <SelectedIndicator horizontalAlignment="left" margin={10} selected={item.selected} />
                     </canvasview>
                 </Template>
@@ -422,15 +461,14 @@
                         fontSize={19}
                         text={loading ? lc('loading') : !currentRemoteSource ? lc('no_remote_source') : lc('please_refresh')}
                         textAlignment="center"
-                        textWrap={true}
-                    />
+                        textWrap={true} />
                     <mdbutton text={lc('add_source')} visibility={!currentRemoteSource ? 'visible' : 'collapse'} on:tap={addSource} />
                 </flexlayout>
             {/if}
 
-            <CActionBar modalWindow={true} {onGoBack} title={l('download_packs')}>
-                <mdbutton class="actionBarButton" text="mdi-magnify" variant="text" visibility={useWebView ? 'hidden' : 'visible'} on:tap={() => search.showSearch()} />
-                <mdbutton class="actionBarButton" text="mdi-cog" variant="text" on:tap={addSource} />
+            <CActionBar modalWindow={true} {onGoBack} title={lc('download_stories')}>
+                <mdbutton class="actionBarButton lucide" text="lucide-search" variant="text" visibility={useWebView ? 'hidden' : 'visible'} on:tap={() => search.showSearch()} />
+                <mdbutton class="actionBarButton lucide" text="lucide-settings" variant="text" on:tap={addSource} />
 
                 <ActionBarSearch bind:this={search} slot="center" {refresh} bind:visible={showSearch} />
             </CActionBar>
