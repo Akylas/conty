@@ -2,9 +2,11 @@
 
 <script context="module" lang="ts">
     import { lc } from '@nativescript-community/l';
-    import { Color } from '@nativescript/core';
+    import { AccessibilityRole } from '@nativescript/core';
     import { closeModal } from '@shared/utils/svelte/ui';
-    import { colors } from '~/variables';
+    import CookieIcon from '~/components/common/CookieIcon.svelte';
+    import { isEInk, isGlass } from '~/helpers/theme';
+    import { colors, fontScale } from '~/variables';
 
     const numberStrMap = {
         1: lc('one'),
@@ -36,7 +38,6 @@
     for (let index = 0; index < 3; index++) {
         randomNumbers.push(getRandomInt(1, 9, randomNumbers));
     }
-    const text = randomNumbers.map((n) => numberStrMap[n]).join(' ');
     let selectedNumbers = [];
     function selectNumber(n) {
         const isSelected = selectedNumbers.indexOf(n) !== -1;
@@ -55,32 +56,63 @@
         }
     }
     // technique for only specific properties to get updated on store change
-    let { colorOnSurface, colorPrimary } = $colors;
-    $: ({ colorOnSurface, colorPrimary } = $colors);
+    let { colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainerHigh } = $colors;
+    $: ({ colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainerHigh } = $colors);
+    const words = randomNumbers.map((n) => numberStrMap[n]);
 </script>
 
-<gesturerootview rows="auto,auto" {...$$restProps} padding={16}>
-    <label color={colorOnSurface} fontSize={17} fontWeight="400" lineHeight={26} marginBottom={10} textAlignment="center" verticalTextAlignment="center">
-        <cspan fontSize={24} fontWeight="bold" text={lc('ask_parents') + '\n\n'} />
-        <cspan text={lc('match_numbers') + '\n'} />
-        <cspan color={colorPrimary} fontSize={21} fontWeight="bold" {text} />
-    </label>
-    <gridlayout columns="auto,auto,auto" horizontalAlignment="center" row={1} rows="auto,auto,auto">
+<gesturerootview {...$$restProps} padding="24 20 12 20" rows="auto,auto,auto,auto,auto,auto,auto">
+    <CookieIcon fontSize={30} horizontalAlignment="center" size={60} text="lucide-lock" />
+    <label color={isEInk ? 'black' : colorOnSurface} fontSize={30 * $fontScale} fontWeight="800" marginTop={12} row={1} text={lc('ask_parents')} textAlignment="center" />
+    <label color={isEInk ? 'black' : colorOnSurfaceVariant} fontSize={18 * $fontScale} marginTop={4} row={2} text={lc('match_numbers')} textAlignment="center" />
+    <label color={isEInk ? 'black' : colorPrimary} fontSize={30 * $fontScale} fontWeight="800" marginTop={8} row={3} text={words.join(' · ')} textAlignment="center" />
+    <stacklayout horizontalAlignment="center" marginBottom={16} marginTop={12} orientation="horizontal" row={4}>
+        {#each [0, 1, 2] as dot}
+            <label
+                backgroundColor={selectedNumbers.length > dot ? (isEInk ? 'black' : colorPrimary) : null}
+                borderColor={isEInk ? 'black' : colorPrimary}
+                borderRadius={7}
+                borderWidth={2}
+                height={14}
+                margin="0 5 0 5"
+                width={14} />
+        {/each}
+    </stacklayout>
+    <gridlayout columns="auto,auto,auto" horizontalAlignment="center" row={5} rows="auto,auto,auto">
         {#each Object.keys(numberStrMap) as n}
-            <mdbutton
-                backgroundColor={selectedNumbers.indexOf(n) !== -1 ? new Color(colorPrimary).setAlpha(100).hex : 'transparent'}
-                borderColor={colorOnSurface}
-                borderWidth={1}
+            <label
+                accessibilityLabel={numberStrMap[n]}
+                accessibilityRole={AccessibilityRole.Button}
+                accessible={true}
+                backgroundColor={selectedNumbers.indexOf(n) !== -1 ? (isEInk ? 'black' : colorPrimary) : isGlass ? null : isEInk ? 'white' : colorSurfaceContainerHigh}
+                borderColor="black"
+                borderRadius={42}
+                borderWidth={isEInk ? 2 : 0}
                 col={(parseInt(n, 10) - 1) % 3}
-                color={colorOnSurface}
-                height={70}
+                color={selectedNumbers.indexOf(n) !== -1 ? (isEInk ? 'white' : colorOnPrimary) : isEInk ? 'black' : colorOnSurface}
+                fontSize={36 * $fontScale}
+                fontWeight="800"
+                height={84}
+                ios:iosGlassEffect={isGlass && selectedNumbers.indexOf(n) === -1 ? { variant: 'regular', interactive: true } : null}
                 margin={5}
+                rippleColor={colorOnSurface}
                 row={Math.floor((parseInt(n, 10) - 1) / 3)}
-                shape="round"
                 text={n}
-                variant="outline"
-                width={70}
+                textAlignment="center"
+                verticalTextAlignment="middle"
+                width={84}
                 on:tap={() => selectNumber(n)} />
         {/each}
     </gridlayout>
+    <mdbutton
+        color={isEInk ? 'black' : colorPrimary}
+        fontSize={20 * $fontScale}
+        fontWeight="700"
+        height={56}
+        horizontalAlignment="center"
+        marginTop={8}
+        row={6}
+        text={lc('not_now')}
+        variant="text"
+        on:tap={() => onClose(false)} />
 </gesturerootview>

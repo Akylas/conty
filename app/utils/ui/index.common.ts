@@ -1,4 +1,5 @@
 import { lc } from '@nativescript-community/l';
+import { isBiometricLockEnabled, isGrownUpsProtected, verifyBiometric } from '~/services/security';
 import { SvelteShowBottomSheetOptions, closeBottomSheet, showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { MDCAlertControlerOptions, alert, confirm } from '@nativescript-community/ui-dialogs';
 import { HorizontalPosition, PopoverOptions, VerticalPosition } from '@nativescript-community/ui-popover';
@@ -211,6 +212,46 @@ export async function showSliderPopover({
 
         // trackingScrollView: 'collectionView'
     });
+}
+
+// asking twice in a row (the grown-ups menu, then the settings it opens) would be a nuisance: a minute of grace after a success
+const UNLOCK_GRACE_MS = 60 * 1000;
+let lastUnlock = 0;
+
+async function showNumbersGate() {
+    const component = (await import('~/components/security/ParentalGate.svelte')).default;
+    let componentInstanceInfo: ComponentInstanceInfo<GridLayout, any>;
+    try {
+        componentInstanceInfo = resolveComponentElement(component, {
+            onClose: (result) => {
+                view.bindingContext.closeCallback(result);
+            }
+        }) as ComponentInstanceInfo<GridLayout, any>;
+        const view: View = componentInstanceInfo.element.nativeView;
+        return !!(await alert({
+            view,
+            okButtonText: null
+        }));
+    } finally {
+        componentInstanceInfo.element.nativeElement._tearDownUI();
+        componentInstanceInfo.viewInstance.$destroy();
+        componentInstanceInfo = null;
+    }
+}
+
+/** the lock of the grown-ups area: biometrics first (they are quicker for a grown-up), else the numbers question, else nothing */
+export async function showParentalGate() {
+    if (!PRODUCTION && !TEST_PARENTAL_GATE) {
+        return true;
+    }
+    if (!isGrownUpsProtected() || Date.now() - lastUnlock < UNLOCK_GRACE_MS) {
+        return true;
+    }
+    const unlocked = isBiometricLockEnabled() ? await verifyBiometric() : await showNumbersGate();
+    if (unlocked) {
+        lastUnlock = Date.now();
+    }
+    return unlocked;
 }
 
 export async function showSettings(props?, options?) {
