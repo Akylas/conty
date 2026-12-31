@@ -26,15 +26,16 @@
     import { showFullscreenPlayer } from '~/utils/ui';
     import { colors, coverSharedTransitionTag, episodicCoverFill, windowInset } from '~/variables';
     import { throttle } from '@nativescript/core/utils';
-    import { isEInk } from '~/helpers/theme';
+    import { isCookie, isEInk, isGlass } from '~/helpers/theme';
+    import CookieButton from '~/components/player/CookieButton.svelte';
+    import { lc } from '~/helpers/locale';
     import PlayerSurface from '~/components/player/PlayerSurface.svelte';
 </script>
 
 <script lang="ts">
     $: ({ colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainerHighest } = $colors);
     // inside the glass surface on iOS buttons stay flat (no glass stacked on glass)
-    const iconVariant = __IOS__ ? 'plain' : 'text';
-    const playVariant = __IOS__ ? 'filled' : 'text';
+    const iconVariant = isGlass ? 'plain' : 'text';
     let state: PlayingState = 'stopped';
     let currentStages: Stage[] = [];
     let selectedStageIndex = 0;
@@ -266,6 +267,10 @@
     function selectPreviousAction() {
         storyHandler?.handleAction('previous');
     }
+    // android: the cover is a cookie, from a file path (the covers that need a color matrix keep the image)
+    $: cookieCover = isCookie && typeof currentImage === 'string' && !colorMatrix;
+    $: coverBackground = cookieCover ? (currentImage.startsWith('/') ? `url('file://${currentImage}')` : `url('${currentImage}')`) : null;
+
     function selectNextAction() {
         storyHandler?.handleAction('next');
     }
@@ -274,25 +279,40 @@
 <!-- margins live on the surface, not on this holder, so that the elevation shadow is not clipped -->
 <gridlayout {height} {translateY} {verticalAlignment} {...$$restProps} on:tap={() => {}}>
     <PlayerSurface
-        borderRadius={isEInk ? 12 : 28}
+        borderRadius={isGlass ? 40 : 28}
         columns="72,*,auto"
+        elevated={false}
         height={BAR_AUDIO_PLAYER_HEIGHT}
         margin={`8 12 ${$windowInset.bottom + 8} 12`}
         rows="*,auto"
         on:tap={throttle(() => showFullscreenPlayer(), 500)}>
-        <gridlayout borderRadius={isEInk ? 8 : 18} height={52} horizontalAlignment="center" margin="6 0 0 6" verticalAlignment="center" width={52}>
-            <image
-                backgroundColor={isEInk ? null : (pack || story?.pack)?.extra?.colors?.[0]}
-                {colorMatrix}
-                sharedTransitionTag={$coverSharedTransitionTag}
-                src={currentImage}
-                stretch={$episodicCoverFill && (pack || story?.pack)?.isEpisodic ? 'aspectFill' : 'aspectFit'} />
-        </gridlayout>
+        {#if cookieCover}
+            <!-- a cookie: a clip-path only shapes the background, so the cover is the background of the view -->
+            <gridlayout class="cookie9 cookieCover" backgroundImage={coverBackground} height={52} horizontalAlignment="center" margin="6 0 0 6" verticalAlignment="center" width={52} />
+        {:else}
+            <gridlayout
+                borderColor="black"
+                borderRadius={isEInk ? 14 : 16}
+                borderWidth={isEInk ? 2 : 0}
+                height={52}
+                horizontalAlignment="center"
+                margin="6 0 0 6"
+                verticalAlignment="center"
+                width={52}>
+                <image
+                    backgroundColor={isEInk ? null : (pack || story?.pack)?.extra?.colors?.[0]}
+                    {colorMatrix}
+                    sharedTransitionTag={$coverSharedTransitionTag}
+                    src={currentImage}
+                    stretch={$episodicCoverFill && (pack || story?.pack)?.isEpisodic ? 'aspectFill' : 'aspectFit'} />
+            </gridlayout>
+        {/if}
         <stacklayout col={1} margin="6 4 0 6" verticalAlignment="center">
-            <label color={isEInk ? 'black' : colorOnSurface} fontSize={16} fontWeight="600" lineBreak="end" maxLines={1} sharedTransitionTag="title" text={playingInfo?.name || ''} />
+            <label color={isEInk ? 'black' : colorOnSurface} fontSize={17} fontWeight="700" lineBreak="end" maxLines={1} sharedTransitionTag="title" text={playingInfo?.name || ''} />
             <label
+                class="mono"
                 color={isEInk ? 'black' : colorOnSurfaceVariant}
-                fontSize={13}
+                fontSize={14}
                 lineBreak="end"
                 maxLines={1}
                 text={playingInfo
@@ -300,34 +320,35 @@
                     : ''} />
         </stacklayout>
         <stacklayout col={2} margin="6 8 0 0" orientation="horizontal" verticalAlignment="center">
-            <mdbutton class="playerIconButton" text="mdi-home" variant={iconVariant} visibility={pack?.canHome(currentStage) ? 'visible' : 'collapsed'} on:tap={onHomeButton} />
-            <mdbutton class="playerIconButton" text="mdi-arrow-left-bold" variant={iconVariant} visibility={pack && currentStages.length > 1 ? 'visible' : 'collapsed'} on:tap={selectPreviousAction} />
-            <mdbutton class="playerIconButton" text="mdi-arrow-right-bold" variant={iconVariant} visibility={pack && currentStages.length > 1 ? 'visible' : 'collapsed'} on:tap={selectNextAction} />
-            <mdbutton
-                class="playerPlayButton"
-                class:playing={state === 'playing'}
-                elevation={0}
+            <mdbutton class="playerIconButton" text="lucide-house" variant={iconVariant} visibility={pack?.canHome(currentStage) ? 'visible' : 'collapsed'} on:tap={onHomeButton} />
+            <mdbutton class="playerIconButton" text="lucide-arrow-left" variant={iconVariant} visibility={pack && currentStages.length > 1 ? 'visible' : 'collapsed'} on:tap={selectPreviousAction} />
+            <mdbutton class="playerIconButton" text="lucide-arrow-right" variant={iconVariant} visibility={pack && currentStages.length > 1 ? 'visible' : 'collapsed'} on:tap={selectNextAction} />
+            <CookieButton
+                accessibilityLabel={state === 'playing' ? lc('pause') : lc('play')}
+                fontSize={28}
+                icon={state === 'playing' ? 'lucide-pause' : state !== 'paused' && showReplay ? 'lucide-rotate-ccw' : 'lucide-play'}
                 margin="0 4 0 4"
-                text={state === 'playing' ? 'mdi-pause' : state !== 'paused' && showReplay ? 'mdi-replay' : 'mdi-play'}
-                variant={playVariant}
+                size={56}
+                tonal={true}
                 visibility={story || currentStages?.length ? 'visible' : 'hidden'}
                 on:tap={togglePlayState} />
-            <mdbutton class="playerIconButton" text="mdi-check" variant={iconVariant} visibility={pack?.canOk(currentStage) ? 'visible' : 'collapsed'} on:tap={onOkButton} />
-            <mdbutton class="playerIconButton" text="mdi-skip-next" variant={iconVariant} visibility={story && playingInfo?.canNext ? 'visible' : 'collapsed'} on:tap={selectNextAction} />
-            <mdbutton class="playerIconButton" text="mdi-close" variant={iconVariant} on:tap={stopPlayback} />
+            <mdbutton class="playerIconButton" text="lucide-check" variant={iconVariant} visibility={pack?.canOk(currentStage) ? 'visible' : 'collapsed'} on:tap={onOkButton} />
+            <mdbutton class="playerIconButton" text="lucide-skip-forward" variant={iconVariant} visibility={story && playingInfo?.canNext ? 'visible' : 'collapsed'} on:tap={selectNextAction} />
+            <mdbutton class="playerIconButton" text="lucide-x" variant={iconVariant} on:tap={stopPlayback} />
         </stacklayout>
 
         <progress
             backgroundColor={isEInk ? 'lightgray' : colorSurfaceContainerHighest}
-            borderRadius={2}
+            borderRadius={3}
             colSpan={3}
             color={isEInk ? 'black' : colorPrimary}
-            height={4}
+            height={6}
             margin="8 24 10 24"
             maxValue=" 100"
             padding={0}
             row={1}
             value={progress}
-            verticalAlignment="bottom" />
+            verticalAlignment="bottom"
+            visibility={isGlass ? 'collapse' : 'visible'} />
     </PlayerSurface>
 </gridlayout>
