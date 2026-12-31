@@ -47,5 +47,5 @@
         verticalTextAlignment="center"
         on:returnPress={saveDocumentTitle}
         on:layoutChanged={onTextFieldFocus} />
-    <mdbutton class="actionBarButton" defaultVisualState={buttonsDefaultVisualState} text="mdi-content-save" variant="text" on:tap={saveDocumentTitle} />
+    <mdbutton class="actionBarButton lucide" defaultVisualState={buttonsDefaultVisualState} text="lucide-save" variant="text" on:tap={saveDocumentTitle} />
 </CActionBar>

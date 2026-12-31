@@ -78,6 +78,7 @@ try {
     registerNativeViewElement('button', () => require('@nativescript/core').Button);
     registerNativeViewElement('nimage', () => require('@nativescript/core').Image);
 
+    registerNativeViewElement('uisegmentedbar', () => require('@nativescript-community/ui-segmentedbar').SegmentedBar);
     registerNativeViewElement('mdbutton', () => require('@nativescript-community/ui-button').Button, null, {}, { override: true });
     registerNativeViewElement('label', () => require('@nativescript-community/ui-label').Label, null, {}, { override: true });
     registerNativeViewElement('activityindicator', () => require('@nativescript-community/ui-activityindicator').ActivityIndicator);

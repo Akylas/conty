@@ -31,9 +31,9 @@
                 width={BUTTON_WIDTH}>
                 <label
                     color={colorOutline}
-                    fontFamily={$fonts.mdi}
+                    fontFamily="lucide"
                     fontSize={24}
-                    text={color === defaultColor ? 'mdi-check' : null}
+                    text={color === defaultColor ? 'lucide-check' : null}
                     textAlignment="center"
                     verticalTextAlignment="center"
                     on:tap={() => selectColor(color)} />
