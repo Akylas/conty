@@ -1459,6 +1459,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@nativescript-community/ui-menu@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-menu@npm:1.13.1"
+  dependencies:
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/5a4d1ed7817ba0d8877849f7966c78a45ab49c070aab9ef32bce22081d71c60d0647e2c4aaea210f0015c905af39766f9ac2d5cf0155a5e3b14158c46bf35caa
+  languageName: node
+  linkType: hard
+
 "@nativescript-community/ui-pager@npm:14.4.1":
   version: 14.4.1
   resolution: "@nativescript-community/ui-pager@npm:14.4.1"
@@ -1488,6 +1497,15 @@ __metadata:
   dependencies:
     "@nativescript-community/ui-core": "npm:^1.13.1"
   checksum: 10/d366ea9798fe8eb0945d8a6577b18bbb4ad4e0e73e1836f1322a4e37fb7aef40d58b731c2fa574c23c00f8147f52ebdcf62133727da77e440832bc57ec70f1d1
+  languageName: node
+  linkType: hard
+
+"@nativescript-community/ui-segmentedbar@npm:1.13.1":
+  version: 1.13.1
+  resolution: "@nativescript-community/ui-segmentedbar@npm:1.13.1"
+  dependencies:
+    "@nativescript-community/ui-core": "npm:^1.13.1"
+  checksum: 10/69faa999ab01c49f15a6e87735dbdb9af8bf705dbedcc929345bd05fca74a32290c0fdf22b04a1dbfd05ae6d113500b87253e1eb95deb58d2fadb73c0b2e6967
   languageName: node
   linkType: hard
 
@@ -1558,6 +1576,20 @@ __metadata:
   version: 9.0.0-alpha.5
   resolution: "@nativescript/android-quickjs-ng@npm:9.0.0-alpha.5"
   checksum: 10/c66a932604e234909bac37e6d76f02f69e9af03b3a1df82dc0aa8bb3468da7ab1a120031dc4bb656ce53dfd9514811824ef0381c4ea628086715693976f74938
+  languageName: node
+  linkType: hard
+
+"@nativescript/biometrics@npm:1.3.1":
+  version: 1.3.1
+  resolution: "@nativescript/biometrics@npm:1.3.1"
+  checksum: 10/a31430b63348c17178dcf00c1ba565d84e1d3b9b2c2dda3738149ded9e416d3b7d8ccf34b11f9e7624be953071e0723b2722b07f63ba1b3b0aa2d23c6c8fee00
+  languageName: node
+  linkType: hard
+
+"@nativescript/biometrics@patch:@nativescript/biometrics@npm%3A1.3.1#~/.yarn/patches/@nativescript-biometrics-npm-1.3.1-b5d39a8970.patch":
+  version: 1.3.1
+  resolution: "@nativescript/biometrics@patch:@nativescript/biometrics@npm%3A1.3.1#~/.yarn/patches/@nativescript-biometrics-npm-1.3.1-b5d39a8970.patch::version=1.3.1&hash=d43ddb"
+  checksum: 10/853316598d714af3b8b548c26f12b00cbc2da3b2489f74c5fd6dc592f0e3ff7b6483b8ef39b2b2506c69d31156a1dc8900058bdd5b074ca2d0a256816470afbd
   languageName: node
   linkType: hard
 
@@ -6899,6 +6931,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"lucide-static@npm:^1.96.0":
+  version: 1.96.0
+  resolution: "lucide-static@npm:1.96.0"
+  checksum: 10/6c2c53d5b9cc4ea50c7b8b33a87e298922774d8a50208981ea631916f467f1569a6e6db12dd6fc4af4f4f7086f49c5452bd3665b43f09e66856e83a526ef1890
+  languageName: node
+  linkType: hard
+
 "magic-string@npm:0.30.8":
   version: 0.30.8
   resolution: "magic-string@npm:0.30.8"
@@ -8813,10 +8852,12 @@ __metadata:
     "@nativescript-community/ui-image-colorfilter": "npm:5.2.2"
     "@nativescript-community/ui-label": "npm:2.2.0"
     "@nativescript-community/ui-lottie": "npm:5.0.11"
+    "@nativescript-community/ui-menu": "npm:1.13.1"
     "@nativescript-community/ui-pager": "npm:14.4.1"
     "@nativescript-community/ui-persistent-bottomsheet": "npm:0.2.0"
     "@nativescript-community/ui-popover": "npm:0.3.0"
     "@nativescript-community/ui-progress": "npm:1.13.1"
+    "@nativescript-community/ui-segmentedbar": "npm:1.13.1"
     "@nativescript-community/ui-share-file": "npm:1.3.3"
     "@nativescript-community/ui-slider": "npm:1.13.1"
     "@nativescript-community/ui-snackbar": "npm:1.13.1"
@@ -8825,12 +8866,14 @@ __metadata:
     "@nativescript-community/ui-textview": "npm:1.13.1"
     "@nativescript-community/ui-webview": "npm:1.8.0"
     "@nativescript/android-quickjs-ng": "npm:9.0.0-alpha.5"
+    "@nativescript/biometrics": "npm:1.3.1"
     "@nativescript/core": "npm:9.1.4"
     "@nativescript/email": "npm:^2.1.0"
     "@nativescript/ios": "npm:9.1.1"
     "@nativescript/zip": "npm:7.0.1"
     dayjs: "npm:1.11.23"
     filesize: "npm:10.1.6"
+    lucide-static: "npm:^1.96.0"
     make-error: "npm:1.3.6"
     merge-properties-files: "npm:^1.1.6"
     mini-css-extract-plugin: "npm:^2.9.4"
