@@ -36,7 +36,7 @@
 </script>
 
 <gesturerootview rows="auto,auto">
-    <SheetHeader icon="lucide-lock" onClose={() => closeBottomSheet(null)} subtitle={lc('grown_ups_only')} title={lc('grown_ups')} />
+    <SheetHeader icon="lucide-lock" onClose={isEInk ? () => closeBottomSheet(null) : null} subtitle={lc('grown_ups_only')} title={lc('grown_ups')} />
     <stacklayout padding="0 16 24 16" row={1}>
         {#each groups as group}
             <label color={isEInk ? 'black' : colorOnSurfaceVariant} fontSize={14 * $fontScale} fontWeight="800" margin="16 8 8 8" text={group.title.toUpperCase()} />
