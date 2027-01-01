@@ -255,31 +255,27 @@
                             value: ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION_WHOLE_PACK, DEFAULT_TRANSCRIPTION_WHOLE_PACK)
                         }
                     ]
-                        // iOS uses the system speech engine, only Android needs a model
-                        .concat(
-                            __ANDROID__
-                                ? [
-                                      {
-                                          type: 'rightIcon',
-                                          id: 'transcription_model',
-                                          title: lc('transcription_model'),
-                                          description: getTranscriptionModelDescription,
-                                          rightBtnIcon: 'mdi-file-search-outline',
-                                          onTap: chooseDownloadedModel,
-                                          onRightIconTap: pickModelFile
-                                      },
-                                      {
-                                          type: 'rightIcon',
-                                          id: 'transcription_model_download',
-                                          title: lc('transcription_model_download'),
-                                          description: () => ApplicationSettings.getString(SETTINGS_TRANSCRIPTION_MODEL_URL, DEFAULT_TRANSCRIPTION_MODEL_URL),
-                                          rightBtnIcon: 'mdi-pencil',
-                                          onTap: downloadTranscriptionModel,
-                                          onRightIconTap: editModelUrl
-                                      }
-                                  ]
-                                : ([] as any)
-                        )
+                        // whisper needs its model on both platforms
+                        .concat([
+                            {
+                                type: 'rightIcon',
+                                id: 'transcription_model',
+                                title: lc('transcription_model'),
+                                description: getTranscriptionModelDescription,
+                                rightBtnIcon: 'mdi-file-search-outline',
+                                onTap: chooseDownloadedModel,
+                                onRightIconTap: pickModelFile
+                            },
+                            {
+                                type: 'rightIcon',
+                                id: 'transcription_model_download',
+                                title: lc('transcription_model_download'),
+                                description: () => ApplicationSettings.getString(SETTINGS_TRANSCRIPTION_MODEL_URL, DEFAULT_TRANSCRIPTION_MODEL_URL),
+                                rightBtnIcon: 'mdi-pencil',
+                                onTap: downloadTranscriptionModel,
+                                onRightIconTap: editModelUrl
+                            }
+                        ] as any[])
                 );
             case 'images':
                 return [
