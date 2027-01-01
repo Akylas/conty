@@ -1,7 +1,7 @@
 import { AdditiveTweening } from '@nativescript-community/additween';
 import { TNSPlayer } from '@nativescript-community/audio';
 import { lc } from '@nativescript-community/l';
-import { Application, ApplicationSettings, EventData, ImageSource, Observable, ObservableArray } from '@nativescript/core';
+import { Application, ApplicationSettings, EventData, ImageSource, Observable, ObservableArray, knownFolders } from '@nativescript/core';
 import { clearInterval, debounce } from '@nativescript/core/utils';
 import { Optional } from '@nativescript/core/utils/typescript-utils';
 import { showError } from '@shared/utils/showError';
@@ -115,6 +115,11 @@ prefs.on(`key:${SETTINGS_ONLY_INVERSE_LUNII_TYPE_IMAGES}`, () => {
 
 const TAG = '[Story]';
 let ID = 0;
+/** the files of a story are saved with absolute paths, the app container of iOS changes when the app is installed again: they are moved to the current one */
+function rebaseContainerPaths(saved: string) {
+    return saved.replace(/\/[^"]*?\/Containers\/Data\/Application\/[0-9A-Fa-f-]{36}\/Documents/g, knownFolders.documents().path);
+}
+
 export class StoryHandler extends Handler {
     id = ID++;
     appExited = false;
@@ -247,7 +252,7 @@ export class StoryHandler extends Handler {
             if (saved) {
                 DEV_LOG && console.log('restored pack', saved);
                 // ApplicationSettings.remove(SETTINGS_CURRENT_PLAYING);
-                const data = JSON.parse(saved) as any[];
+                const data = JSON.parse(rebaseContainerPaths(saved)) as any[];
                 const dataLength = data.length;
                 if (dataLength) {
                     let firstData;
@@ -519,7 +524,12 @@ export class StoryHandler extends Handler {
     }
     async resumePlayback() {
         if (this.isPlaying) {
-            this.mPlayer.resume();
+            if (__IOS__) {
+                // `resume` only continues a paused player: one restored on start, or after the end of the file, was never started
+                this.mPlayer.ios.playReturningError(new interop.Reference());
+            } else {
+                this.mPlayer.resume();
+            }
             // this.lyric?.play(this.pausedStoryPlayTime);
             this.isPlayingPaused = false;
             DEV_LOG && console.log(TAG + this.id, 'resumeStory', this.pausedStoryPlayTime);
