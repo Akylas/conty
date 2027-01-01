@@ -16,6 +16,10 @@ export const SETTINGS_COLOR_THEME = 'color_theme';
 export const SETTINGS_INVERSE_IMAGES = 'inverse_images';
 export const SETTINGS_ONLY_INVERSE_LUNII_TYPE_IMAGES = 'only_inverse_lunii_type_images';
 export const SETTINGS_PODCAST_MODE = 'podcast_mode';
+/** a question (match the numbers) before the grown-ups area */
+export const SETTINGS_PARENTAL_GATE = 'parental_gate';
+/** biometrics or the lock of the phone before the grown-ups area */
+export const SETTINGS_BIOMETRIC_LOCK = 'biometric_lock';
 export const SETTINGS_EPISODIC_COVER_FILL = 'episodic_cover_fill';
 export const SETTINGS_TRANSCRIPTION = 'transcription';
 export const SETTINGS_TRANSCRIPTION_MODEL = 'transcription_model';
@@ -30,6 +34,9 @@ export const SETTINGS_FORCE_LONG_PRESS_VOLUME_WHEN_NOT_PLAYING = 'force_long_pre
 export const DEFAULT_LOCALE = 'auto';
 export const DEFAULT_COLOR_THEME = 'default';
 export const DEFAULT_PODCAST_MODE = false;
+// the stores want a gate for a kids app on iOS
+export const DEFAULT_PARENTAL_GATE = __IOS__;
+export const DEFAULT_BIOMETRIC_LOCK = false;
 export const DEFAULT_EPISODIC_COVER_FILL = false;
 export const DEFAULT_TRANSCRIPTION = false;
 export const DEFAULT_TRANSCRIPTION_MODEL = '';

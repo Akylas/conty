@@ -4,6 +4,7 @@ import { lc } from '@nativescript-community/l';
 import { installMixins as installUIMixins } from '@nativescript-community/systemui';
 import { WebViewTraceCategory } from '@nativescript-community/ui-webview';
 import { overrideSpanAndFormattedString } from '@nativescript-community/text';
+import { register as registerAppBar } from '@nativescript-community/ui-appbar/svelte';
 import SwipeMenuElement from '@nativescript-community/ui-collectionview-swipemenu/svelte';
 import CollectionViewElement from '@nativescript-community/ui-collectionview/svelte';
 import { initialize } from '@nativescript-community/ui-image';
@@ -67,6 +68,8 @@ try {
     registerElement('frame', () => new FrameElement());
     registerElement('page', () => new PageElement());
     registerNativeViewElement('gridlayout', () => require('@nativescript/core').GridLayout);
+    // iOS: a UIVisualEffectView, the Liquid Glass with the touch animation of the system (a plain grid on Android)
+    registerNativeViewElement('liquidglass', () => require('@nativescript/core').LiquidGlass);
     registerNativeViewElement('scrollview', () => NestedScrollView);
     registerNativeViewElement('stacklayout', () => require('@nativescript/core').StackLayout);
     registerNativeViewElement('wraplayout', () => require('@nativescript/core').WrapLayout);
@@ -78,6 +81,7 @@ try {
     registerNativeViewElement('button', () => require('@nativescript/core').Button);
     registerNativeViewElement('nimage', () => require('@nativescript/core').Image);
 
+    registerNativeViewElement('uisegmentedbar', () => require('@nativescript-community/ui-segmentedbar').SegmentedBar);
     registerNativeViewElement('mdbutton', () => require('@nativescript-community/ui-button').Button, null, {}, { override: true });
     registerNativeViewElement('label', () => require('@nativescript-community/ui-label').Label, null, {}, { override: true });
     registerNativeViewElement('activityindicator', () => require('@nativescript-community/ui-activityindicator').ActivityIndicator);
@@ -97,6 +101,7 @@ try {
     registerNativeViewElement('awebview', () => require('@nativescript-community/ui-webview').AWebView);
     registerNativeViewElement('checkbox', () => require('@nativescript-community/ui-checkbox').CheckBox);
     registerNativeViewElement('lottie', () => require('@nativescript-community/ui-lottie').LottieView);
+    registerAppBar();
     CollectionViewElement.register();
     SwipeMenuElement.register();
     PagerElement.register();

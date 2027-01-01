@@ -1,1 +1,51 @@
+@use 'sass:list';
+@use 'sass:math';
 @import './app.common';
+
+// a cookie: n lobes of the given depth, drawn as a clip-path polygon (Material 3 Expressive shapes)
+@function cookie-polygon($lobes: 9, $depth: 0.07, $steps: 72) {
+    $points: ();
+    @for $i from 0 to $steps {
+        $angle: math.div(2 * math.$pi * $i, $steps);
+        $radius: 50 * (1 - $depth + $depth * math.cos($lobes * $angle));
+        $x: 50 + $radius * math.sin($angle);
+        $y: 50 - $radius * math.cos($angle);
+        $points: list.append($points, '#{math.div(math.round($x * 100), 100)}% #{math.div(math.round($y * 100), 100)}%', comma);
+    }
+    @return polygon(#{$points});
+}
+
+.cookie9 {
+    clip-path: cookie-polygon(9, 0.0476);
+}
+.cookieCover {
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+.cookie8 {
+    clip-path: cookie-polygon(8, 0.0476);
+}
+
+// the play button of the mini player: tonal cookie
+.barPlayButton {
+    background-color: var(--colorPrimaryContainer);
+    ripple-color: var(--colorOnPrimaryContainer);
+    color: var(--colorOnPrimaryContainer);
+}
+
+// one design for the text of every textfield: no floating label (it keeps room above the text), centered vertically
+textfield {
+    floating: false;
+    vertical-text-alignment: middle;
+}
+textfield[variant='none'] {
+    padding: 0;
+}
+
+.mono {
+    font-family: monospace;
+}
+.playerSideButton {
+    width: 88;
+}

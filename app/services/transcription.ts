@@ -152,9 +152,9 @@ export class TranscriptionService extends Observable {
         return path.join(this.modelsFolder.path, this.modelName);
     }
 
-    /** iOS uses the system engine, Android needs the whisper model on disk */
+    /** whisper needs its model on disk */
     isModelReady() {
-        return __IOS__ || (!!this.modelName && File.exists(this.modelPath));
+        return !!this.modelName && File.exists(this.modelPath);
     }
 
     getDownloadedModels(): LocalModel[] {
@@ -350,7 +350,7 @@ export class TranscriptionService extends Observable {
             }
             this.notifyChanged(job.packId, job.audio);
             const task = transcribe(job.audioPath, {
-                modelPath: __ANDROID__ ? this.modelPath : undefined,
+                modelPath: this.modelPath,
                 onSegment: (segment) => {
                     status.segments.push(segment);
                     this.notifyChanged(job.packId, job.audio);

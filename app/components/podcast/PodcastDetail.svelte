@@ -1,22 +1,27 @@
 <script context="module" lang="ts">
     import { CollectionView } from '@nativescript-community/ui-collectionview';
+    import type { AppBarSearchEventData } from '@nativescript-community/ui-appbar';
     import { confirm } from '@nativescript-community/ui-dialogs';
-    import { VerticalPosition } from '@nativescript-community/ui-popover';
-    import { ObservableArray } from '@nativescript/core';
+    import { ObservableArray, Utils } from '@nativescript/core';
+    import { debounce } from '@nativescript/core/utils';
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import ActionBarSearch from '@shared/components/ActionBarSearch.svelte';
-    import CActionBar from '@shared/components/CActionBar.svelte';
     import { showError } from '@shared/utils/showError';
     import { goBack } from '@shared/utils/svelte/ui';
     import { openUrl } from '@akylas/nativescript/utils';
     import { filesize } from 'filesize';
     import { onDestroy, onMount } from 'svelte';
+    import CookieIcon from '~/components/common/CookieIcon.svelte';
+    import ScreenBar from '~/components/common/ScreenBar.svelte';
     import SelectedIndicator from '~/components/common/SelectedIndicator.svelte';
+    import { isEInk } from '~/helpers/theme';
     import { l, lc } from '~/helpers/locale';
     import { PodcastEpisode, PodcastWithCounts } from '~/services/podcast/podcastRepository';
     import { EVENT_PODCASTS_CHANGED, EVENT_PODCAST_DOWNLOAD_PROGRESS, PodcastDownloadProgressEventData, PodcastsChangedEventData, podcastService } from '~/services/podcasts';
-    import { hideLoading, showLoading, showPopoverMenu } from '~/utils/ui';
+    import { createFormattedString, createTitleCaption } from '~/utils/formattedString';
+    import { BACK_ICON } from '~/utils/icons';
+    import { hideLoading, showLoading } from '~/utils/ui';
+    import { getMenuAnchor, showActionMenu } from '~/utils/menu';
     import { colors, fontScale, windowInset } from '~/variables';
 
     const CONFIRM_DOWNLOAD_THRESHOLD = 10;
@@ -32,8 +37,30 @@
 </script>
 
 <script lang="ts">
-    let { colorError, colorOnSurfaceVariant, colorPrimary, colorPrimaryContainer, colorSurfaceContainer } = $colors;
-    $: ({ colorError, colorOnSurfaceVariant, colorPrimary, colorPrimaryContainer, colorSurfaceContainer } = $colors);
+    let {
+        colorError,
+        colorOnPrimary,
+        colorOnPrimaryContainer,
+        colorOnSurfaceVariant,
+        colorOnTertiaryContainer,
+        colorOutline,
+        colorPrimary,
+        colorPrimaryContainer,
+        colorSurfaceContainer,
+        colorTertiaryContainer
+    } = $colors;
+    $: ({
+        colorError,
+        colorOnPrimary,
+        colorOnPrimaryContainer,
+        colorOnSurfaceVariant,
+        colorOnTertiaryContainer,
+        colorOutline,
+        colorPrimary,
+        colorPrimaryContainer,
+        colorSurfaceContainer,
+        colorTertiaryContainer
+    } = $colors);
 
     interface Item {
         episode: PodcastEpisode;
@@ -46,8 +73,7 @@
     let podcast: PodcastWithCounts = null;
     let episodes: ObservableArray<Item> = null;
     let nbSelected = 0;
-    let showSearch = false;
-    let search: ActionBarSearch;
+    let screenBar: ScreenBar;
     let filter: string = null;
     let refreshing = false;
     let showFullDescription = false;
@@ -86,6 +112,8 @@
         filter = newFilter;
         safeLoad();
     }
+    // the native search of the bar: the episodes are filtered once the typing stops
+    const onSearchChange = debounce((event: AppBarSearchEventData) => onSearch(false, event.text?.length >= 2 ? event.text : null), 500);
 
     // the service only notifies once the database is up to date, so we can reload right away
     function onPodcastsChanged(event: PodcastsChangedEventData) {
@@ -226,16 +254,14 @@
 
     async function showOptions(event) {
         try {
-            await showPopoverMenu({
+            await showActionMenu({
                 options: [
-                    { id: 'download_all', name: lc('download_all'), icon: 'mdi-download-multiple' },
-                    { id: 'download_missing', name: lc('download_missing'), icon: 'mdi-download', visible: podcast?.downloadedCount > 0 },
-                    { id: 'select_all', name: lc('select_all'), icon: 'mdi-select-all' },
-                    { id: 'open_link', name: lc('open_website'), icon: 'mdi-web', visible: /^https?:\/\//i.test(podcast?.link ?? '') }
+                    { id: 'download_all', name: lc('download_all'), icon: 'lucide-download' },
+                    { id: 'download_missing', name: lc('download_missing'), icon: 'lucide-download', visible: podcast?.downloadedCount > 0 },
+                    { id: 'select_all', name: lc('select_all'), icon: 'lucide-list-checks' },
+                    { id: 'open_link', name: lc('open_website'), icon: 'lucide-globe', visible: /^https?:\/\//i.test(podcast?.link ?? '') }
                 ].filter((option) => option.visible !== false),
-                anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                props: { width: 240 * $fontScale },
+                anchor: getMenuAnchor(event.object),
                 onClose: async (item) => {
                     try {
                         switch (item.id) {
@@ -262,15 +288,13 @@
     }
     async function showSelectedOptions(event) {
         try {
-            await showPopoverMenu({
+            await showActionMenu({
                 options: [
-                    { id: 'select_all', name: lc('select_all'), icon: 'mdi-select-all' },
-                    { id: 'download', name: lc('download_selected'), icon: 'mdi-download' },
-                    { id: 'remove', name: lc('delete_selected'), icon: 'mdi-delete', color: colorError, visible: getSelectedEpisodes().some((episode) => !!episode.file) }
+                    { id: 'select_all', name: lc('select_all'), icon: 'lucide-list-checks' },
+                    { id: 'download', name: lc('download_selected'), icon: 'lucide-download' },
+                    { id: 'remove', name: lc('delete_selected'), icon: 'lucide-trash-2', color: colorError, visible: getSelectedEpisodes().some((episode) => !!episode.file) }
                 ].filter((option) => option.visible !== false),
-                anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                props: { width: 240 * $fontScale },
+                anchor: getMenuAnchor(event.object),
                 onClose: async (item) => {
                     try {
                         switch (item.id) {
@@ -306,11 +330,9 @@
         }
     }
     function onGoBack() {
-        if (showSearch) {
-            search.hideSearch();
-        } else if (nbSelected > 0) {
+        if (nbSelected > 0) {
             unselectAll();
-        } else {
+        } else if (!screenBar?.closeSearch()) {
             goBack();
         }
     }
@@ -321,57 +343,118 @@
     }
 </script>
 
-<page actionBarHidden={true} on:navigatingFrom={() => search?.unfocusSearch()}>
+<appPage on:navigatingFrom={() => Utils.dismissSoftInput()}>
+    <ScreenBar
+        bind:this={screenBar}
+        backIcon={nbSelected > 0 ? 'lucide-x' : BACK_ICON}
+        large={false}
+        onBack={onGoBack}
+        scrollTargetId="episodesList"
+        searchable={nbSelected === 0}
+        title={nbSelected > 0 ? l('selected', nbSelected) : (podcast?.title ?? '')}
+        on:searchCancel={() => onSearch(false, null)}
+        on:searchChange={onSearchChange}>
+        {#if nbSelected > 0}
+            <appBarItem class="screenBarIcon" icon="font://lucide-ellipsis-vertical" text={lc('options')} on:tap={showSelectedOptions} />
+        {:else}
+            <appBarItem class="screenBarIcon" icon="font://lucide-refresh-cw" isEnabled={!refreshing} text={lc('refresh')} on:tap={refresh} />
+            <appBarItem class="screenBarIcon" icon="font://lucide-ellipsis-vertical" text={lc('options')} on:tap={showOptions} />
+        {/if}
+    </ScreenBar>
     <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,auto,*">
-        <gridlayout columns="96,*" margin={10} row={1} visibility={podcast ? 'visible' : 'collapsed'}>
-            <image borderRadius={10} decodeWidth={300} height={96} src={podcast?.image} stretch="aspectFill" verticalAlignment="top" width={96} />
-            <stacklayout col={1} marginLeft={12} on:tap={() => (showFullDescription = !showFullDescription)}>
-                <label fontSize={18 * $fontScale} fontWeight="bold" lineBreak="end" maxLines={2} text={podcast?.title} />
-                <label color={colorOnSurfaceVariant} fontSize={14 * $fontScale} lineBreak="end" maxLines={1} text={podcast?.author} visibility={podcast?.author ? 'visible' : 'collapsed'} />
-                <label color={colorPrimary} fontSize={13 * $fontScale} text={podcast ? lc('podcast_counts', podcast.episodeCount - podcast.downloadedCount, podcast.downloadedCount) : ''} />
-                <label color={colorOnSurfaceVariant} fontSize={13 * $fontScale} lineBreak="end" maxLines={showFullDescription ? 1000 : 3} text={podcast?.description} />
-            </stacklayout>
-        </gridlayout>
-        <collectionView bind:this={collectionView} iosOverflowSafeArea={true} items={episodes} row={2} rowHeight={84 * $fontScale} android:paddingBottom={$windowInset.bottom}>
+        <stacklayout row={1} visibility={podcast ? 'visible' : 'collapsed'}>
+            <!-- the show: a caption, its cover, its name and publisher, a sticker with the counts -->
+            <gridlayout columns="148,*" margin="8 16 8 16">
+                <image
+                    borderColor="black"
+                    borderRadius={28}
+                    borderWidth={isEInk ? 2 : 0}
+                    decodeWidth={300}
+                    height={148}
+                    src={podcast?.image}
+                    stretch="aspectFill"
+                    verticalAlignment="top"
+                    width={148} />
+                <stacklayout col={1} marginLeft={16} on:tap={() => (showFullDescription = !showFullDescription)}>
+                    <label
+                        formattedText={createFormattedString([
+                            { color: isEInk ? 'black' : colorOutline, fontSize: 13 * $fontScale, fontWeight: 'bold', text: lc('podcast').toUpperCase() },
+                            { fontSize: 28 * $fontScale, fontWeight: 'bold', text: '\n' + (podcast?.title ?? '') },
+                            ...(podcast?.author ? [{ color: isEInk ? 'black' : colorOnSurfaceVariant, fontSize: 16 * $fontScale, text: '\n' + podcast.author }] : [])
+                        ])}
+                        lineBreak="end"
+                        maxLines={6} />
+                    <label
+                        backgroundColor={isEInk ? 'white' : colorTertiaryContainer}
+                        borderColor="black"
+                        borderRadius={14}
+                        borderWidth={isEInk ? 2 : 0}
+                        color={isEInk ? 'black' : colorOnTertiaryContainer}
+                        fontSize={14 * $fontScale}
+                        fontWeight="800"
+                        horizontalAlignment="left"
+                        margin="6 0 0 0"
+                        padding="3 12 3 12"
+                        text={podcast ? lc('episodes', podcast.episodeCount) : ''} />
+                </stacklayout>
+            </gridlayout>
+            <label
+                color={isEInk ? 'black' : colorOnSurfaceVariant}
+                fontSize={15 * $fontScale}
+                lineBreak="end"
+                margin="0 20 8 20"
+                maxLines={showFullDescription ? 1000 : 3}
+                text={podcast?.description}
+                on:tap={() => (showFullDescription = !showFullDescription)} />
+            <label
+                color={isEInk ? 'black' : colorOutline}
+                fontSize={14 * $fontScale}
+                fontWeight="800"
+                margin="8 24 4 24"
+                text={`${lc('episodes_title')} · ${podcast?.episodeCount ?? 0}`.toUpperCase()} />
+        </stacklayout>
+        <collectionView bind:this={collectionView} id="episodesList" iosOverflowSafeArea={true} items={episodes} row={2} rowHeight={92 * $fontScale} android:paddingBottom={$windowInset.bottom}>
             <Template let:item>
                 <gridlayout
-                    backgroundColor={item.selected ? colorPrimaryContainer : colorSurfaceContainer}
-                    borderRadius={12}
+                    backgroundColor={isEInk ? (item.selected ? 'black' : 'white') : item.selected ? colorPrimaryContainer : colorSurfaceContainer}
+                    borderColor="black"
+                    borderRadius={24}
+                    borderWidth={isEInk ? 2 : 0}
                     columns="*,auto"
-                    margin="3 10 3 10"
-                    padding="8 4 8 12"
+                    margin="4 16 4 16"
+                    padding="10 8 10 16"
                     on:tap={() => toggleSelect(item)}
                     on:longPress={() => toggleSelect(item)}>
-                    <stacklayout marginLeft={28} verticalAlignment="center">
-                        <label fontSize={15 * $fontScale} fontWeight="bold" lineBreak="end" maxLines={2} text={item.episode.title} />
-                        <label color={colorOnSurfaceVariant} fontSize={12 * $fontScale} lineBreak="end" maxLines={1} text={getSubtitle(item.episode)} />
-                    </stacklayout>
+                    <label
+                        formattedText={createTitleCaption({
+                            caption: getSubtitle(item.episode),
+                            captionColor: isEInk ? (item.selected ? 'white' : 'black') : colorOnSurfaceVariant,
+                            captionSize: 14 * $fontScale,
+                            title: item.episode.title,
+                            titleColor: isEInk ? (item.selected ? 'white' : 'black') : $colors.colorOnBackground,
+                            titleSize: 17 * $fontScale
+                        })}
+                        lineBreak="end"
+                        marginLeft={item.selected ? 28 : 0}
+                        maxLines={3}
+                        verticalAlignment="center" />
                     <SelectedIndicator horizontalAlignment="left" margin={0} selected={item.selected} verticalAlignment="top" />
                     {#if item.progress !== undefined}
-                        <!-- circular determinate mode props are not in the svelte typings -->
-                        <activityindicator busy={true} col={1} height={36} margin="0 10 0 10" width={36} {...{ indeterminate: item.progress === 0, maxValue: 100, value: item.progress }} />
+                        <activityindicator busy={true} col={1} height={40} indeterminate={item.progress === 0} margin="0 10 0 10" maxValue={100} value={item.progress} width={40} />
                     {:else}
-                        <mdbutton
-                            class="actionBarButton"
+                        <CookieIcon
+                            accessibilityLabel={item.episode.file ? lc('downloaded') : lc('download')}
                             col={1}
-                            color={item.episode.file ? colorPrimary : colorOnSurfaceVariant}
-                            text={item.episode.file ? 'mdi-check-circle' : 'mdi-download-outline'}
-                            variant="text"
+                            fontSize={26}
+                            margin="0 4 0 8"
+                            primary={!!item.episode.file}
+                            size={48}
+                            text={item.episode.file ? 'lucide-check' : 'lucide-cloud-download'}
+                            verticalAlignment="center"
                             on:tap={() => onEpisodeButton(item)} />
                     {/if}
                 </gridlayout>
             </Template>
         </collectionView>
-        <CActionBar {onGoBack} title={podcast?.title || l('podcasts')}>
-            <mdbutton class="actionBarButton" text="mdi-magnify" variant="text" on:tap={() => search.showSearch()} />
-            <mdbutton class="actionBarButton" isEnabled={!refreshing} text="mdi-refresh" variant="text" on:tap={refresh} />
-            <mdbutton class="actionBarButton" text="mdi-dots-vertical" variant="text" on:tap={showOptions} />
-            <ActionBarSearch bind:this={search} slot="center" refresh={onSearch} bind:visible={showSearch} />
-        </CActionBar>
-        {#if nbSelected > 0}
-            <CActionBar forceCanGoBack={true} onGoBack={unselectAll} title={l('selected', nbSelected)} titleProps={{ maxLines: 1, autoFontSize: true }}>
-                <mdbutton class="actionBarButton" text="mdi-dots-vertical" variant="text" on:tap={showSelectedOptions} />
-            </CActionBar>
-        {/if}
     </gridlayout>
-</page>
+</appPage>

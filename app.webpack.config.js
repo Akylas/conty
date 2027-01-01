@@ -319,6 +319,30 @@ module.exports = (env, params = {}) => {
         //     ]
     });
 
+    // Lucide (the icons of the design): `lucide-name` in the sources becomes the glyph of the font at build time
+    const lucideIcons = JSON.parse(readFileSync(resolve(projectRoot, 'node_modules/lucide-static/font/codepoints.json')).toString());
+    const usedLucideIcons = [];
+    config.module.rules.push({
+        test: /\.(ts|js|scss|css|svelte)$/,
+        exclude: /node_modules/,
+        use: [
+            {
+                loader: 'string-replace-loader',
+                options: {
+                    search: '\\blucide-([a-z0-9-]+)',
+                    replace: (match, name) => {
+                        if (lucideIcons[name]) {
+                            usedLucideIcons.push(lucideIcons[name]);
+                            return fixedFromCharCode(lucideIcons[name]);
+                        }
+                        return match;
+                    },
+                    flags: 'g'
+                }
+            }
+        ]
+    });
+
     const usedMDIICons = [];
     config.module.rules.push({
         // rules to replace mdi icons and not use nativescript-font-icon
@@ -374,6 +398,29 @@ module.exports = (env, params = {}) => {
             transform: !!production
                 ? {
                       transformer: (content, path) => Promise.resolve(Buffer.from(JSON.stringify(JSON.parse(content.toString())), 'utf8'))
+                  }
+                : undefined
+        },
+        {
+            from: 'node_modules/lucide-static/font/lucide.ttf',
+            to: 'fonts',
+            globOptions,
+            transform: !!production
+                ? {
+                      transformer(content, path) {
+                          return new Promise((resolve, reject) => {
+                              new Fontmin()
+                                  .src(content)
+                                  .use(Fontmin.glyph({ subset: usedLucideIcons }))
+                                  .run(function (err, files) {
+                                      if (err) {
+                                          reject(err);
+                                      } else {
+                                          resolve(files[0].contents);
+                                      }
+                                  });
+                          });
+                      }
                   }
                 : undefined
         },
@@ -469,13 +516,6 @@ module.exports = (env, params = {}) => {
                 })
             );
         }
-        config.plugins.push(
-            new webpack.NormalModuleReplacementPlugin(/action-bar$/, (resource) => {
-                if (resource.context.match(nativescriptReplace)) {
-                    resource.request = '@shared/shims/action-bar';
-                }
-            })
-        );
     }
     // save as long as we dont use calc in css
     config.plugins.push(new webpack.IgnorePlugin({ resourceRegExp: /reduce-css-calc$/ }));

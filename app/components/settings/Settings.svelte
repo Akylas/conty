@@ -14,8 +14,13 @@
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import CActionBar from '@shared/components/CActionBar.svelte';
     import ListItemAutoSize from '@shared/components/ListItemAutoSize.svelte';
+    import { goBack } from '@shared/utils/svelte/ui';
+    import { syncObservableArray } from '~/utils/observableArray';
+    import ScreenBar from '~/components/common/ScreenBar.svelte';
+    import SettingsRow from '~/components/settings/SettingsRow.svelte';
     import { getLocaleDisplayName, l, lc, onLanguageChanged, selectLanguage, slc } from '~/helpers/locale';
-    import { getColorThemeDisplayName, getThemeDisplayName, onColorThemeChanged, onThemeChanged, selectColorTheme, selectTheme } from '~/helpers/theme';
+    import { enableBiometricLock, isBiometricAvailable, isBiometricLockEnabled, isParentalGateEnabled, verifyBiometric } from '~/services/security';
+    import { getColorThemeDisplayName, getThemeDisplayName, isEInk, onColorThemeChanged, onThemeChanged, selectColorTheme, selectTheme } from '~/helpers/theme';
     import { RemoteContentProvider } from '~/models/Pack';
     import { getBGServiceInstance } from '~/services/BgService';
     import { documentsService } from '~/services/documents';
@@ -33,6 +38,7 @@
         DEFAULT_TRANSCRIPTION_MODEL_URL,
         DEFAULT_TRANSCRIPTION_WHOLE_PACK,
         RMUH_URL,
+        SETTINGS_BIOMETRIC_LOCK,
         SETTINGS_DRAW_FOLDERS_BACKGROUND,
         SETTINGS_EPISODIC_COVER_FILL,
         SETTINGS_FORCE_LONG_PRESS_VOLUME_WHEN_NOT_PLAYING,
@@ -40,6 +46,7 @@
         SETTINGS_INVERSE_IMAGES,
         SETTINGS_LANGUAGE,
         SETTINGS_ONLY_INVERSE_LUNII_TYPE_IMAGES,
+        SETTINGS_PARENTAL_GATE,
         SETTINGS_PODCAST_MODE,
         SETTINGS_REMOTE_SOURCES,
         SETTINGS_SHOW_SHUTDOWN_IN_NOTIF,
@@ -54,7 +61,7 @@
     import { share } from '@akylas/nativescript-app-utils/share';
     import { showError } from '@shared/utils/showError';
     import { createView, currentBottomOffset, hideLoading, openLink, showAlertOptionSelect, showLoading, showSettings, showSliderPopover } from '~/utils/ui';
-    import { colors, fonts, onFontScaleChanged, windowInset } from '~/variables';
+    import { colors, fontScale, fonts, onFontScaleChanged, windowInset } from '~/variables';
     import IconButton from '@shared/components/IconButton.svelte';
     import { getJSON } from '@nativescript-community/https';
     import { inappItems, presentInAppSponsorBottomsheet } from '@shared/utils/inapp-purchase';
@@ -64,8 +71,8 @@
 
 <script lang="ts">
     // technique for only specific properties to get updated on store change
-    let { colorOnBackground, colorPrimary } = $colors;
-    $: ({ colorOnBackground, colorPrimary } = $colors);
+    let { colorOnBackground, colorPrimary, colorSurfaceContainer } = $colors;
+    $: ({ colorOnBackground, colorPrimary, colorSurfaceContainer } = $colors);
     $: ({ bottom: windowInsetBottom } = $windowInset);
 
     let collectionView: NativeViewElementNode<CollectionView>;
@@ -79,8 +86,8 @@
     export let title = null;
     export let reorderEnabled = false;
     export let actionBarButtons = [
-        { icon: 'mdi-share-variant', id: 'share' },
-        { icon: 'mdi-github', id: 'github' }
+        { icon: 'lucide-share-2', id: 'share' },
+        { icon: 'lucide-code', id: 'github' }
     ];
     export let subSettingsOptions: string = null;
     export let options: (page, updateImte) => any[] = null;
@@ -105,6 +112,10 @@
                 break;
         }
     }
+    // a description given as a function is the value of the setting (the name of the theme...), a string is a caption
+    function isValue(item) {
+        return typeof item.description === 'function';
+    }
     function getDescription(item) {
         return typeof item.description === 'function' ? item.description(item) : item.description;
     }
@@ -118,7 +129,7 @@
     function getSubSettingsActions(id: string) {
         switch (id) {
             case SETTINGS_REMOTE_SOURCES:
-                return [{ icon: 'mdi-plus', id: 'add_remote_source' }];
+                return [{ icon: 'lucide-plus', id: 'add_remote_source' }];
         }
         return [];
     }
@@ -244,31 +255,27 @@
                             value: ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION_WHOLE_PACK, DEFAULT_TRANSCRIPTION_WHOLE_PACK)
                         }
                     ]
-                        // iOS uses the system speech engine, only Android needs a model
-                        .concat(
-                            __ANDROID__
-                                ? [
-                                      {
-                                          type: 'rightIcon',
-                                          id: 'transcription_model',
-                                          title: lc('transcription_model'),
-                                          description: getTranscriptionModelDescription,
-                                          rightBtnIcon: 'mdi-file-search-outline',
-                                          onTap: chooseDownloadedModel,
-                                          onRightIconTap: pickModelFile
-                                      },
-                                      {
-                                          type: 'rightIcon',
-                                          id: 'transcription_model_download',
-                                          title: lc('transcription_model_download'),
-                                          description: () => ApplicationSettings.getString(SETTINGS_TRANSCRIPTION_MODEL_URL, DEFAULT_TRANSCRIPTION_MODEL_URL),
-                                          rightBtnIcon: 'mdi-pencil',
-                                          onTap: downloadTranscriptionModel,
-                                          onRightIconTap: editModelUrl
-                                      }
-                                  ]
-                                : ([] as any)
-                        )
+                        // whisper needs its model on both platforms
+                        .concat([
+                            {
+                                type: 'rightIcon',
+                                id: 'transcription_model',
+                                title: lc('transcription_model'),
+                                description: getTranscriptionModelDescription,
+                                rightBtnIcon: 'mdi-file-search-outline',
+                                onTap: chooseDownloadedModel,
+                                onRightIconTap: pickModelFile
+                            },
+                            {
+                                type: 'rightIcon',
+                                id: 'transcription_model_download',
+                                title: lc('transcription_model_download'),
+                                description: () => ApplicationSettings.getString(SETTINGS_TRANSCRIPTION_MODEL_URL, DEFAULT_TRANSCRIPTION_MODEL_URL),
+                                rightBtnIcon: 'mdi-pencil',
+                                onTap: downloadTranscriptionModel,
+                                onRightIconTap: editModelUrl
+                            }
+                        ] as any[])
                 );
             case 'images':
                 return [
@@ -316,166 +323,91 @@
         }
         return null;
     }
+    // the settings in groups, the groups of the design: look, listening, grown-ups, this phone, about
+    let biometricAvailable = false;
+    isBiometricAvailable().then((available) => {
+        if (available !== biometricAvailable) {
+            biometricAvailable = available;
+            refresh();
+        }
+    });
+    function getTopLevelItems(): any[] {
+        const subSettings = (settings: string, icon: string, description: string) => ({ id: 'sub_settings', settings, icon, title: getSubSettingsTitle(settings), description });
+        return [
+            { type: 'header', title: lc('donate') },
+            // LOOK
+            { type: 'sectionheader', title: lc('look') },
+            { id: 'theme', icon: 'lucide-sun-moon', description: () => getThemeDisplayName(), title: lc('theme.title') },
+            { id: 'color_theme', icon: 'lucide-palette', description: () => getColorThemeDisplayName(), title: lc('color_theme.title') },
+            { type: 'switch', id: 'auto_black', icon: 'lucide-moon', title: lc('auto_black'), value: ApplicationSettings.getBoolean('auto_black', false) },
+            subSettings('folders', 'lucide-folder', lc('folders_settings_desc')),
+            subSettings('images', 'lucide-image', lc('images_setings_desc')),
+            // LISTENING
+            { type: 'sectionheader', title: lc('listening') },
+            {
+                type: 'switch',
+                id: SETTINGS_PODCAST_MODE,
+                icon: 'lucide-podcast',
+                title: lc('podcast_mode'),
+                description: lc('podcast_mode_desc'),
+                value: ApplicationSettings.getBoolean(SETTINGS_PODCAST_MODE, DEFAULT_PODCAST_MODE)
+            },
+            {
+                type: 'switch',
+                id: SETTINGS_EPISODIC_COVER_FILL,
+                icon: 'lucide-crop',
+                title: lc('episodic_cover_fill'),
+                description: lc('episodic_cover_fill_desc'),
+                value: ApplicationSettings.getBoolean(SETTINGS_EPISODIC_COVER_FILL, DEFAULT_EPISODIC_COVER_FILL)
+            },
+            subSettings('transcription', 'lucide-captions', lc('transcription_desc')),
+            ...(__ANDROID__ ? [subSettings('notifs_buttons', 'lucide-bell-off', lc('notifs_buttons_settings_desc'))] : []),
+            // GROWN-UPS
+            { type: 'sectionheader', title: lc('grown_ups') },
+            {
+                type: 'switch',
+                id: SETTINGS_PARENTAL_GATE,
+                icon: 'lucide-shield',
+                title: lc('parental_gate'),
+                description: lc('parental_gate_desc'),
+                value: isParentalGateEnabled()
+            },
+            ...(biometricAvailable || isBiometricLockEnabled()
+                ? [
+                      {
+                          type: 'switch',
+                          id: SETTINGS_BIOMETRIC_LOCK,
+                          icon: 'lucide-fingerprint',
+                          title: lc('biometric_lock'),
+                          description: lc('biometric_lock_desc'),
+                          value: isBiometricLockEnabled()
+                      }
+                  ]
+                : []),
+            // THIS PHONE
+            { type: 'sectionheader', title: lc('this_phone') },
+            { id: SETTINGS_LANGUAGE, icon: 'lucide-globe', description: () => getLocaleDisplayName(), title: lc('language') },
+            ...(__ANDROID__ && (!PLAY_STORE_BUILD || SDK_VERSION < 30)
+                ? [{ id: 'data_location', icon: 'lucide-hard-drive', title: lc('data_location'), description: documentsService.dataFolder.path }]
+                : []),
+            subSettings(SETTINGS_REMOTE_SOURCES, 'lucide-cloud-download', lc('remote_sources_desc')),
+            { id: 'export_settings', icon: 'lucide-upload', title: lc('export_settings'), description: lc('export_settings_desc') },
+            { id: 'import_settings', icon: 'lucide-download', title: lc('import_settings'), description: lc('import_settings_desc') },
+            // ABOUT
+            { type: 'sectionheader', title: lc('about') },
+            { id: 'third_party', icon: 'lucide-scale', title: lc('third_parties'), description: lc('list_used_third_parties') },
+            ...(SENTRY_ENABLED || !PRODUCTION ? [{ id: 'feedback', icon: 'lucide-megaphone', title: lc('send_feedback') }] : []),
+            ...(PLAY_STORE_BUILD ? [{ id: 'review', icon: 'lucide-star', title: lc('review_application') }] : [])
+        ];
+    }
     function refresh() {
-        const newItems: any[] =
-            options?.(page, updateItem) ||
-            [
-                {
-                    type: 'header',
-                    title: lc('donate')
-                },
-                {
-                    type: 'sectionheader',
-                    title: lc('general')
-                },
-                {
-                    id: SETTINGS_LANGUAGE,
-                    description: () => getLocaleDisplayName(),
-                    title: lc('language')
-                },
-                {
-                    id: 'theme',
-                    description: () => getThemeDisplayName(),
-                    title: lc('theme.title')
-                },
-                {
-                    id: 'color_theme',
-                    description: () => getColorThemeDisplayName(),
-                    title: lc('color_theme.title')
-                },
-                {
-                    type: 'switch',
-                    id: 'auto_black',
-                    title: lc('auto_black'),
-                    value: ApplicationSettings.getBoolean('auto_black', false)
-                },
-                {
-                    type: 'switch',
-                    id: SETTINGS_PODCAST_MODE,
-                    title: lc('podcast_mode'),
-                    description: lc('podcast_mode_desc'),
-                    value: ApplicationSettings.getBoolean(SETTINGS_PODCAST_MODE, DEFAULT_PODCAST_MODE)
-                },
-                {
-                    type: 'switch',
-                    id: SETTINGS_EPISODIC_COVER_FILL,
-                    title: lc('episodic_cover_fill'),
-                    description: lc('episodic_cover_fill_desc'),
-                    value: ApplicationSettings.getBoolean(SETTINGS_EPISODIC_COVER_FILL, DEFAULT_EPISODIC_COVER_FILL)
-                }
-            ]
-                .concat(
-                    __ANDROID__ && (!PLAY_STORE_BUILD || SDK_VERSION < 30)
-                        ? [
-                              {
-                                  id: 'data_location',
-                                  title: lc('data_location'),
-                                  description: documentsService.dataFolder.path
-                                  //   rightBtnIcon: 'mdi-chevron-right'
-                              }
-                          ]
-                        : ([] as any)
-                )
-                .concat([
-                    {
-                        id: 'sub_settings',
-                        settings: 'transcription',
-                        icon: 'mdi-subtitles-outline',
-                        title: getSubSettingsTitle('transcription'),
-                        description: lc('transcription_desc')
-                    },
-                    {
-                        id: 'sub_settings',
-                        settings: 'images',
-                        icon: 'mdi-image',
-                        title: getSubSettingsTitle('images'),
-                        description: lc('images_setings_desc')
-                    },
-                    {
-                        id: 'sub_settings',
-                        settings: SETTINGS_REMOTE_SOURCES,
-                        icon: 'mdi-cloud-download-outline',
-                        title: getSubSettingsTitle(SETTINGS_REMOTE_SOURCES),
-                        description: lc('remote_sources_desc')
-                    },
-                    {
-                        id: 'sub_settings',
-                        settings: 'folders',
-                        icon: 'mdi-folder',
-                        title: getSubSettingsTitle('folders'),
-                        description: lc('folders_settings_desc')
-                    }
-                ] as any)
-                .concat(
-                    __ANDROID__
-                        ? [
-                              {
-                                  id: 'sub_settings',
-                                  settings: 'notifs_buttons',
-                                  icon: 'mdi-notification-clear-all',
-                                  title: getSubSettingsTitle('notifs_buttons'),
-                                  description: lc('notifs_buttons_settings_desc')
-                              }
-                          ]
-                        : ([] as any)
-                )
-                .concat([
-                    {
-                        id: 'third_party',
-                        // rightBtnIcon: 'mdi-chevron-right',
-                        title: lc('third_parties'),
-                        description: lc('list_used_third_parties')
-                    }
-                ] as any)
-                .concat(
-                    SENTRY_ENABLED || !PRODUCTION
-                        ? [
-                              {
-                                  id: 'feedback',
-                                  icon: 'mdi-bullhorn',
-                                  title: lc('send_feedback')
-                              }
-                          ]
-                        : ([] as any)
-                )
-                .concat(
-                    PLAY_STORE_BUILD
-                        ? [
-                              //   {
-                              //       id: 'share',
-                              //       rightBtnIcon: 'mdi-chevron-right',
-                              //       title: lc('share_application')
-                              //   },
-                              {
-                                  type: 'rightIcon',
-                                  id: 'review',
-                                  rightBtnIcon: 'mdi-chevron-right',
-                                  title: lc('review_application')
-                              }
-                          ]
-                        : ([] as any)
-                )
+        const newItems: any[] = options?.(page, updateItem) || getTopLevelItems();
 
-                .concat([
-                    {
-                        type: 'sectionheader',
-                        title: lc('backup_restore')
-                    },
-                    {
-                        id: 'export_settings',
-                        title: lc('export_settings'),
-                        description: lc('export_settings_desc')
-                        // rightBtnIcon: 'mdi-chevron-right'
-                    },
-                    {
-                        id: 'import_settings',
-                        title: lc('import_settings'),
-                        description: lc('import_settings_desc')
-                        // rightBtnIcon: 'mdi-chevron-right'
-                    }
-                ] as any);
-
-        items = new ObservableArray(newItems);
+        if (items) {
+            syncObservableArray(items, newItems, (item) => item.id ?? item.key ?? `${item.type}:${item.title}`);
+        } else {
+            items = new ObservableArray(newItems);
+        }
     }
     refresh();
 
@@ -975,6 +907,27 @@
     }
     onLanguageChanged(refresh);
 
+    // the rows of a group are tonal segments: big corners on the outside of the group, small ones between the rows
+    function getRowProps(index: number, list: ObservableArray<any>) {
+        const previous = index > 0 ? list.getItem(index - 1) : null;
+        const next = index < list.length - 1 ? list.getItem(index + 1) : null;
+        const isBoundary = (other) => !other || other.type === 'sectionheader' || other.type === 'header';
+        const big = 24;
+        const small = 6;
+        const top = isBoundary(previous) ? big : small;
+        const bottom = isBoundary(next) ? big : small;
+        return {
+            backgroundColor: isEInk ? 'white' : colorSurfaceContainer,
+            borderColor: 'black',
+            borderTopLeftRadius: top,
+            borderTopRightRadius: top,
+            borderBottomLeftRadius: bottom,
+            borderBottomRightRadius: bottom,
+            borderWidth: isEInk ? 2 : 0,
+            margin: '0 16 2 16'
+        };
+    }
+
     function selectTemplate(item, index, items) {
         if (item.type) {
             if (item.type === 'prompt' || item.type === 'slider') {
@@ -1000,6 +953,16 @@
         try {
             ignoreNextOnCheckBoxChange = true;
             switch (item.id) {
+                case SETTINGS_BIOMETRIC_LOCK: {
+                    // only someone who passes the lock can turn it on or off
+                    const done = value ? await enableBiometricLock() : await verifyBiometric();
+                    if (done) {
+                        ApplicationSettings.setBoolean(SETTINGS_BIOMETRIC_LOCK, value);
+                    } else {
+                        refresh();
+                    }
+                    break;
+                }
                 default:
                     DEV_LOG && console.log('updating setting for checkbox', item.id, item.key, value);
                     ApplicationSettings.setBoolean(item.key || item.id, value);
@@ -1108,28 +1071,33 @@
     onColorThemeChanged(refreshCollectionView);
 </script>
 
-<page bind:this={page} id={title || $slc('settings.title')} actionBarHidden={true}>
-    <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,*">
+<appPage bind:this={page} id={title || $slc('settings.title')}>
+    <ScreenBar onBack={() => goBack()} scrollTargetId="settingsList" title={title || $slc('settings.title')}>
+        {#each actionBarButtons as button}
+            <appBarItem class="screenBarIcon" icon={'font://' + button.icon} text={button.id} on:tap={(event) => onTap({ id: button.id }, event)} />
+        {/each}
+    </ScreenBar>
+    <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right}>
         <collectionview
             bind:this={collectionView}
+            id="settingsList"
             accessibilityValue="settingsCV"
             itemTemplateSelector={selectTemplate}
             {items}
             {reorderEnabled}
-            row={1}
             android:paddingBottom={windowInsetBottom + bottomOffset}>
             <Template key="header" let:item>
                 <gridlayout rows="auto,auto">
                     <gridlayout columns="*,auto,auto" margin="10 16 0 16">
                         <stacklayout
                             backgroundColor="#ea4bae"
-                            borderRadius={10}
+                            borderRadius={24}
                             orientation="horizontal"
                             padding={10}
                             rippleColor="white"
                             verticalAlignment="center"
                             on:tap={(event) => onTap({ id: 'sponsor' }, event)}>
-                            <label color="white" fontFamily={$fonts.mdi} fontSize={26} marginRight={10} text="mdi-heart" verticalAlignment="center" />
+                            <label color="white" fontFamily="lucide" fontSize={26} marginRight={10} text="lucide-heart" verticalAlignment="center" />
                             <label color="white" fontSize={12} text={item.title} textWrap={true} verticalAlignment="center" />
                         </stacklayout>
                         {#if __ANDROID__}
@@ -1155,34 +1123,46 @@
             <Template key="sectionheader" let:item>
                 <label class="sectionHeader" {...item.additionalProps || {}} text={item.title} />
             </Template>
-            <Template key="switch" let:item>
-                <ListItemAutoSize fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}>
-                    <switch id="checkbox" checked={item.value} col={1} marginLeft={10} verticalAlignment="center" on:checkedChange={(e) => onCheckBox(item, e)} />
-                </ListItemAutoSize>
+            <Template key="switch" let:index let:item>
+                <SettingsRow {...getRowProps(index, items)} caption={getDescription(item)} icon={item.icon} title={item.title} on:tap={(event) => onTap(item, event)}>
+                    <switch id="checkbox" checked={item.value} verticalAlignment="center" on:checkedChange={(e) => onCheckBox(item, e)} />
+                </SettingsRow>
             </Template>
-            <Template key="checkbox" let:item>
-                <ListItemAutoSize fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}>
+            <Template key="checkbox" let:index let:item>
+                <ListItemAutoSize {...getRowProps(index, items)} fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}>
                     <checkbox id="checkbox" checked={item.value} col={1} marginLeft={10} on:checkedChange={(e) => onCheckBox(item, e)} />
                 </ListItemAutoSize>
             </Template>
-            <Template key="rightIcon" let:item>
-                <ListItemAutoSize fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}>
+            <Template key="rightIcon" let:index let:item>
+                <ListItemAutoSize {...getRowProps(index, items)} fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}>
                     <IconButton col={1} text={item.rightBtnIcon} on:tap={(event) => onRightIconTap(item, event)} />
                 </ListItemAutoSize>
             </Template>
-            <Template key="button" let:item>
-                <ListItemAutoSize columns="50,*,auto" fontSize={20} item={{ ...item, subtitle: getDescription(item) }} mainCol={1} on:tap={(event) => onTap(item, event)}>
+            <Template key="button" let:index let:item>
+                <ListItemAutoSize
+                    {...getRowProps(index, items)}
+                    columns="50,*,auto"
+                    fontSize={20}
+                    item={{ ...item, subtitle: getDescription(item) }}
+                    mainCol={1}
+                    on:tap={(event) => onTap(item, event)}>
                     <image height={45} marginRight={4} marginTop={15} src={item.image()} verticalAlignment="top" width={45} />
                     <mdbutton col={2} marginTop={20} text={item.buttonText} verticalAlignment="top" on:tap={(event) => onButtonTap(item, event)} />
                 </ListItemAutoSize>
             </Template>
-            <Template key="leftIcon" let:item>
-                <ListItemAutoSize columns="auto,*,auto" fontSize={20} item={{ ...item, subtitle: getDescription(item) }} mainCol={1} on:tap={(event) => onTap(item, event)}>
-                    <label col={0} color={colorOnBackground} fontFamily={$fonts.mdi} fontSize={24} padding="0 10 0 0" text={item.icon} verticalAlignment="center" />
-                </ListItemAutoSize>
+            <Template key="leftIcon" let:index let:item>
+                <SettingsRow
+                    {...getRowProps(index, items)}
+                    caption={isValue(item) ? null : getDescription(item)}
+                    chevron={true}
+                    icon={item.icon}
+                    title={item.title}
+                    value={isValue(item) ? getDescription(item) : null}
+                    on:tap={(event) => onTap(item, event)} />
             </Template>
-            <Template key="imageLeft" let:item>
+            <Template key="imageLeft" let:index let:item>
                 <ListItemAutoSize
+                    {...getRowProps(index, items)}
                     columns="50,*,auto"
                     item={{ ...item, subtitle: getDescription(item) }}
                     mainCol={1}
@@ -1191,19 +1171,14 @@
                     <image height={45} marginRight={10} marginTop={15} src={item.image()} verticalAlignment="top" visibility={!!item.image ? 'visible' : 'hidden'} />
                 </ListItemAutoSize>
             </Template>
-            <Template key="image" let:item>
-                <ListItemAutoSize fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}>
+            <Template key="image" let:index let:item>
+                <ListItemAutoSize {...getRowProps(index, items)} fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}>
                     <image col={1} height={45} src={item.image()} />
                 </ListItemAutoSize>
             </Template>
-            <Template let:item>
-                <ListItemAutoSize fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}></ListItemAutoSize>
+            <Template let:index let:item>
+                <ListItemAutoSize {...getRowProps(index, items)} fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}></ListItemAutoSize>
             </Template>
         </collectionview>
-        <CActionBar canGoBack title={title || $slc('settings.title')}>
-            {#each actionBarButtons as button}
-                <mdbutton class="actionBarButton" text={button.icon} variant="text" on:tap={(event) => onTap({ id: button.id }, event)} />
-            {/each}
-        </CActionBar>
     </gridlayout>
-</page>
+</appPage>

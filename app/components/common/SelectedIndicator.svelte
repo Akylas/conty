@@ -7,14 +7,14 @@
     iconPaint.textSize = 16;
     iconPaint.setTextAlign(Align.CENTER);
     const radius = 10;
-    const text = 'mdi-check';
+    const text = 'lucide-check';
 </script>
 
 <script lang="ts">
     let { colorPrimary } = $colors;
     $: ({ colorPrimary } = $colors);
     paint.color = colorPrimary;
-    iconPaint.fontFamily = $fonts.mdi;
+    iconPaint.fontFamily = 'lucide';
 
     export let selected: boolean = false;
 

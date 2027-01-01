@@ -1,28 +1,38 @@
 <script context="module" lang="ts">
-    import { Canvas, CanvasView, LayoutAlignment, Paint, StaticLayout, Style } from '@nativescript-community/ui-canvas';
+    import { Align, Canvas, CanvasView, LayoutAlignment, Paint, Path, StaticLayout, Style } from '@nativescript-community/ui-canvas';
     import { CollectionView } from '@nativescript-community/ui-collectionview';
+    import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { openFilePicker } from '@nativescript-community/ui-document-picker';
     import { createNativeAttributedString } from '@nativescript-community/ui-label';
-    import { confirm } from '@nativescript-community/ui-dialogs';
+    import type { AppBarSearchEventData } from '@nativescript-community/ui-appbar';
+    import { confirm, prompt } from '@nativescript-community/ui-dialogs';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-    import { closePopover, showPopover } from '@nativescript-community/ui-popover/svelte';
-    import { AnimationDefinition, Application, ApplicationSettings, EventData, Frame, NavigatedData, ObservableArray, Page, Screen, StackLayout, Utils, View } from '@nativescript/core';
+    import { showPopover } from '@nativescript-community/ui-popover/svelte';
+    import { AnimationDefinition, Application, ApplicationSettings, EventData, Frame, NavigatedData, ObservableArray, Page, Screen, Utils, View } from '@nativescript/core';
     import { AndroidActivityBackPressedEventData } from '@nativescript/core/application/application-interfaces';
-    import { throttle } from '@nativescript/core/utils';
+    import { debounce, throttle } from '@nativescript/core/utils';
     import { showError } from '@shared/utils/showError';
     import { fade, goBack, showModal } from '@shared/utils/svelte/ui';
     import { filesize } from 'filesize';
     import { onDestroy, onMount } from 'svelte';
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import CActionBar from '@shared/components/CActionBar.svelte';
     import SelectedIndicator from '~/components/common/SelectedIndicator.svelte';
     import { l, lc } from '~/helpers/locale';
     import { colorTheme, isEInk, onThemeChanged } from '~/helpers/theme';
     import { Pack, PackFolder, RemoteContent, Story } from '~/models/Pack';
     import { downloadStories } from '~/services/api';
     import { FOLDER_COLOR_SEPARATOR, FolderUpdatedEventData, PackAddedEventData, PackDeletedEventData, PackMovedFolderEventData, PackUpdatedEventData, documentsService } from '~/services/documents';
-    import { BOTTOM_BUTTON_OFFSET, EVENT_FOLDER_UPDATED, EVENT_PACK_ADDED, EVENT_PACK_DELETED, EVENT_PACK_MOVED_FOLDER, EVENT_PACK_UPDATED } from '~/utils/constants';
+    import {
+        BOTTOM_BUTTON_OFFSET,
+        EVENT_FOLDER_UPDATED,
+        EVENT_PACK_ADDED,
+        EVENT_PACK_DELETED,
+        EVENT_PACK_MOVED_FOLDER,
+        EVENT_PACK_UPDATED,
+        SETTINGS_BIOMETRIC_LOCK,
+        SETTINGS_PARENTAL_GATE
+    } from '~/utils/constants';
     import {
         currentBottomOffset,
         goToFolderView,
@@ -37,7 +47,6 @@
         showBarPlayer,
         showLoading,
         showParentalGate,
-        showPopoverMenu,
         showSettings
     } from '~/utils/ui';
     import { getAudiobookResume, onAudiobookResumeChanged } from '~/utils/audiobook';
@@ -56,13 +65,18 @@
     } from '~/variables';
 
     import { request } from '@nativescript-community/perms';
-    import ActionBarSearch from '@shared/components/ActionBarSearch.svelte';
     import IconButton from '@shared/components/IconButton.svelte';
-    import { OptionType } from '@shared/components/OptionSelect.svelte';
     import { getBGServiceInstance } from '~/services/BgService';
     import { importService } from '~/services/importservice';
     import { getRealPath } from '~/utils';
-    import EditNameActionBar from '~/components/common/EditNameActionBar.svelte';
+    import { getCookiePoints } from '~/utils/cookie';
+    import { isGrownUpsProtected } from '~/services/security';
+    import { prefs } from '~/services/preferences';
+    import { getMenuAnchor, showActionMenu, showChoiceMenu } from '~/utils/menu';
+    import ScreenBar from '~/components/common/ScreenBar.svelte';
+    import { BACK_ICON } from '~/utils/icons';
+    import type { GrownUpsAction } from '~/components/GrownUpsSheet.svelte';
+    import { showSettings as showSettingsAfterGate } from '~/utils/ui/index.common';
     import { formatDuration } from '~/helpers/formatter';
 
     const textPaint = new Paint();
@@ -87,6 +101,8 @@
         colorOnSurfaceVariant,
         colorOnTertiaryContainer,
         colorOutline,
+        colorPrimary,
+        colorPrimaryContainer,
         colorSurface,
         colorSurfaceContainer,
         colorSurfaceContainerHigh,
@@ -99,6 +115,8 @@
         colorOnSurfaceVariant,
         colorOnTertiaryContainer,
         colorOutline,
+        colorPrimary,
+        colorPrimaryContainer,
         colorSurface,
         colorSurfaceContainer,
         colorSurfaceContainerHigh,
@@ -108,27 +126,13 @@
     const screenWidth = Math.round(screenWidthDips);
 
     export let folder: PackFolder = null;
-    export let title = l('packs');
+    export let title = lc('my_stories');
     let folders: PackFolder[] = [];
 
     $: updateTitle(folder);
 
     function updateTitle(folder) {
-        title = folder
-            ? createNativeAttributedString({
-                  spans: [
-                      {
-                          fontFamily: $fonts.mdi,
-                          fontSize: 24,
-                          color: folder.color || colorOutline,
-                          text: 'mdi-folder  '
-                      },
-                      {
-                          text: folder.name
-                      }
-                  ]
-              })
-            : l('packs');
+        title = folder ? folder.name : lc('my_stories');
     }
 
     let packs: ObservableArray<Item> = null;
@@ -137,21 +141,18 @@
     let showNoPack = false;
     let page: NativeViewElementNode<Page>;
     let collectionView: NativeViewElementNode<CollectionView>;
-    let fabHolder: NativeViewElementNode<StackLayout>;
-    let search: ActionBarSearch;
+    let screenBar: ScreenBar;
 
     const stepIndex = 1;
 
-    let showSearch = false;
     let lastRefreshFilter = null;
-    let editingTitle = false;
 
     let loading = false;
 
     const colWidth = null;
-    let viewStyle: ViewStyle = ApplicationSettings.getString('packs_list_view_style', 'expanded') as ViewStyle;
+    let viewStyle: ViewStyle = ApplicationSettings.getString('packs_list_view_style', 'card') as ViewStyle;
 
-    $: if (nbSelected > 0) search.unfocusSearch();
+    $: if (nbSelected > 0) Utils.dismissSoftInput();
     $: condensed = viewStyle === 'condensed';
 
     async function refresh(force = true, filter?: string) {
@@ -335,13 +336,6 @@
     function onBottomOffsetAnimation({ animationArgs, offset }: EventData & { animationArgs: AnimationDefinition[]; offset }) {
         // DEV_LOG && console.log('onBottomOffsetAnimation', !!fabHolder, offset);
         bottomOffset = offset;
-        if (fabHolder) {
-            animationArgs.push({
-                target: fabHolder.nativeView,
-                translate: { y: -offset, x: 0 },
-                duration: animationArgs[0].duration
-            });
-        }
     }
 
     onMount(async () => {
@@ -415,9 +409,6 @@
     async function downloadPack() {
         DEV_LOG && console.log('downloadPack');
         try {
-            if (!(await showParentalGate())) {
-                return;
-            }
             const component = (await import('~/components/RemoteList.svelte')).default;
             const toDownload: RemoteContent = await showModal({
                 page: component,
@@ -432,11 +423,43 @@
         }
     }
 
-    async function openPodcasts() {
+    // the gate comes first, then the sheet that leads to everything that is for the parents
+    // a lock when something asks before the grown-ups area opens, a menu when it opens right away
+    let protectedArea = isGrownUpsProtected();
+    const updateProtectedArea = () => (protectedArea = isGrownUpsProtected());
+    prefs.on(`key:${SETTINGS_PARENTAL_GATE}`, updateProtectedArea);
+    prefs.on(`key:${SETTINGS_BIOMETRIC_LOCK}`, updateProtectedArea);
+    onDestroy(() => {
+        prefs.off(`key:${SETTINGS_PARENTAL_GATE}`, updateProtectedArea);
+        prefs.off(`key:${SETTINGS_BIOMETRIC_LOCK}`, updateProtectedArea);
+    });
+
+    async function openGrownUps() {
         try {
             if (!(await showParentalGate())) {
                 return;
             }
+            const component = (await import('~/components/GrownUpsSheet.svelte')).default;
+            const action: GrownUpsAction = await showBottomSheet({
+                view: component as any
+            });
+            switch (action) {
+                case 'download':
+                    return downloadPack();
+                case 'import':
+                    return importPack();
+                case 'podcasts':
+                    return openPodcasts();
+                case 'settings':
+                    return showSettingsAfterGate();
+            }
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    async function openPodcasts() {
+        try {
             const component = (await import('~/components/podcast/PodcastsList.svelte')).default;
             await showModal({ page: component, fullscreen: true });
         } catch (error) {
@@ -592,18 +615,28 @@
         }
     }, 500);
     function onGoBack(data) {
-        if (editingTitle) {
-            if (data) {
-                data.cancel = true;
-            }
-            editingTitle = false;
+        if (screenBar?.closeSearch()) {
+            data.cancel = true;
         }
     }
     function actionBarOnGoBack() {
-        if (showSearch) {
-            search.hideSearch();
-        } else if (Frame.topmost().canGoBack()) {
+        if (nbSelected > 0) {
+            unselectAll();
+        } else if (!screenBar?.closeSearch() && Frame.topmost().canGoBack()) {
             goBack();
+        }
+    }
+    // the native search of the bar: the list is filtered once the typing stops
+    const onSearchChange = debounce((event: AppBarSearchEventData) => refresh(false, event.text?.length >= 2 ? event.text : null), 500);
+    async function renameFolder() {
+        try {
+            const result = await prompt({ defaultText: folder.name, okButtonText: lc('save'), cancelButtonText: lc('cancel'), title: lc('name') });
+            if (result?.result && result.text?.length) {
+                await folder.save({ name: result.text });
+                folder = folder; //for svelte to pick up change
+            }
+        } catch (error) {
+            showError(error);
         }
     }
 
@@ -661,30 +694,23 @@
             }
         }
     }
+    // a native menu on the button: the three styles, the one in use is checked
     async function selectViewStyle(event) {
         try {
-            // const options = Object.keys(OPTIONS[option]).map((k) => ({ ...OPTIONS[option][k], id: k }));
-            const options: OptionType[] = [
-                { id: 'expanded', name: lc('expanded') },
-                { id: 'condensed', name: lc('condensed') },
-                { id: 'card', name: lc('card') }
-            ].map((d) => ({
-                ...d,
-                boxType: 'circle',
-                type: 'checkbox',
-                value: d.id === viewStyle
-            }));
-            await showPopoverMenu({
-                options,
-                anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                onCheckBox: (item) => {
-                    closePopover();
-                    viewStyle = item.id;
-                    refreshCollectionView();
-                    ApplicationSettings.setString('packs_list_view_style', viewStyle);
-                }
-            });
+            const id = await showChoiceMenu(
+                getMenuAnchor(event.object),
+                [
+                    { id: 'card', title: lc('card'), icon: 'lucide-layout-grid' },
+                    { id: 'expanded', title: lc('expanded'), icon: 'lucide-rows-3' },
+                    { id: 'condensed', title: lc('condensed'), icon: 'lucide-list' }
+                ],
+                viewStyle
+            );
+            if (id) {
+                viewStyle = id as ViewStyle;
+                refreshCollectionView();
+                ApplicationSettings.setString('packs_list_view_style', viewStyle);
+            }
         } catch (error) {
             showError(error);
         }
@@ -709,14 +735,21 @@
                 return 94 * $fontScale;
         }
     }
-    function getItemRowHeight(viewStyle) {
+    // a card is a square cover, the title on two lines and the badges under it
+    const CARD_MARGIN = 8;
+    const CARD_PADDING = 8;
+    const CARD_TEXT_HEIGHT = 84;
+    function getCardCoverSize() {
+        return screenWidth / 2 - 2 * CARD_MARGIN - 2 * CARD_PADDING;
+    }
+    function getItemRowHeight(viewStyle, fontScale: number) {
         switch (viewStyle) {
             case 'condensed':
-                return 100;
+                return 100 * fontScale;
             case 'card':
-                return screenWidth / 2;
+                return getCardCoverSize() + 2 * CARD_PADDING + CARD_TEXT_HEIGHT * fontScale;
             default:
-                return 150;
+                return 150 * fontScale;
         }
     }
     function getFolderRowHeight(viewStyle) {
@@ -730,7 +763,7 @@
     function getImageMargin(viewStyle) {
         switch (viewStyle) {
             case 'card':
-                return 0;
+                return CARD_PADDING;
             default:
                 return 10;
         }
@@ -744,17 +777,8 @@
         }
     }
 
-    function getItemTitle(item: Item, viewStyle) {
-        switch (viewStyle) {
-            case 'card':
-                return item.pack.title;
-            default:
-                return null;
-        }
-    }
-
     $: textPaint.color = colorOnBackground || 'black';
-    $: textPaint.textSize = (condensed ? 11 : 14) * $fontScale;
+    $: textPaint.textSize = (condensed ? 12 : 15) * $fontScale;
 
     function onCanvasDraw(item: Item, { canvas, object }: { canvas: Canvas; object: CanvasView }) {
         const w = canvas.getWidth();
@@ -763,91 +787,148 @@
 
         const progress = item.pack.isEpisodic ? getAudiobookResume(item.pack.id)?.progress : 0;
         if (progress) {
-            const barHeight = 4;
-            textPaint.color = colorTertiaryContainer;
-            canvas.drawRect(0, h - barHeight, w, h, textPaint);
-            textPaint.color = colorOnTertiaryContainer;
-            canvas.drawRect(0, h - barHeight, w * progress, h, textPaint);
+            if (viewStyle === 'card') {
+                // a rounded bar on the bottom of the cover
+                const barHeight = 8;
+                const left = 2 * CARD_PADDING;
+                const right = w - 2 * CARD_PADDING;
+                const bottom = CARD_PADDING + getCardCoverSize() - CARD_PADDING;
+                textPaint.color = isEInk ? 'white' : colorTertiaryContainer;
+                canvas.drawRoundRect(left, bottom - barHeight, right, bottom, barHeight / 2, barHeight / 2, textPaint);
+                textPaint.color = isEInk ? 'black' : colorPrimary;
+                canvas.drawRoundRect(left, bottom - barHeight, left + (right - left) * progress, bottom, barHeight / 2, barHeight / 2, textPaint);
+            } else {
+                // a rounded bar under the text, inside the card
+                const barHeight = 6;
+                const left = dx;
+                const right = w - 64;
+                const bottom = h - 12;
+                textPaint.color = isEInk ? 'white' : colorTertiaryContainer;
+                canvas.drawRoundRect(left, bottom - barHeight, right, bottom, barHeight / 2, barHeight / 2, textPaint);
+                textPaint.color = isEInk ? 'black' : colorPrimary;
+                canvas.drawRoundRect(left, bottom - barHeight, left + (right - left) * progress, bottom, barHeight / 2, barHeight / 2, textPaint);
+            }
         }
 
         // iconPaint.textSize = h / 2;
 
         if (viewStyle === 'card') {
-            // canvas.drawText('mdi-play-outline', w / 4, (6 * h) / 9, iconPaint);
+            drawCardText(item, canvas, w);
             return;
         }
         // canvas.drawText('mdi-play-outline', (1 * dx) / 4, (6 * h) / 9, iconPaint);
 
-        textPaint.color = colorOnSurfaceVariant;
-
-        const topText = createNativeAttributedString({
-            spans: [
-                {
-                    fontSize: 16 * $fontScale,
-                    fontWeight: 'bold',
-                    lineBreak: 'end',
-                    color: colorOnBackground,
-                    lineHeight: 18 * $fontScale,
-                    text: item.pack.title
-                }
-            ].concat(
-                item.pack.description
-                    ? [
-                          {
-                              fontSize: 14 * $fontScale,
-                              lineHeight: (condensed ? 14 : 20) * $fontScale,
-                              text: '\n' + item.pack.description
-                          }
-                      ]
-                    : ([] as any)
-            )
-        });
+        // a row: the cover on the left, the title, the description and the badges on the right
+        const left = dx;
+        const textWidth = w - dx - 14;
+        const badgeHeight = 15 * $fontScale * 1.3 + 4;
+        const hasProgress = item.pack.isEpisodic && !!getAudiobookResume(item.pack.id)?.progress;
+        const badgesTop = h - 12 - badgeHeight - (hasProgress ? 14 : 0);
+        textPaint.textSize = 18 * $fontScale;
+        textPaint.fontWeight = 'bold';
+        textPaint.color = isEInk ? 'black' : colorOnBackground;
+        const title = new StaticLayout(item.pack.title, textPaint, textWidth, LayoutAlignment.ALIGN_NORMAL, 1, 0, true, 'end', textWidth, 2 * 24 * $fontScale);
         canvas.save();
-        let staticLayout = new StaticLayout(topText, textPaint, w - dx - 10, LayoutAlignment.ALIGN_NORMAL, 1, 0, true, 'end', w - dx - 10, h - 20 - 20);
-        canvas.translate(dx, (condensed ? 0 : 0) + 10);
-        staticLayout.draw(canvas);
+        canvas.translate(left, 12);
+        title.draw(canvas);
         canvas.restore();
-        // textPaint.textSize = 14 * $fontScale;
-
-        if (item.pack.size && !isNaN(item.pack.size)) {
-            canvas.drawText(filesize(item.pack.size, { output: 'string', round: 0 }), dx, h - 13, textPaint);
+        textPaint.fontWeight = 'normal';
+        textPaint.textSize = (condensed ? 12 : 15) * $fontScale;
+        const descriptionTop = 12 + Math.min(title.getHeight(), 2 * 24 * $fontScale) + 2;
+        const descriptionHeight = badgesTop - 4 - descriptionTop;
+        if (!condensed && item.pack.description && descriptionHeight > 18 * $fontScale) {
+            textPaint.color = isEInk ? 'black' : colorOnSurfaceVariant;
+            const description = new StaticLayout(item.pack.description, textPaint, textWidth, LayoutAlignment.ALIGN_NORMAL, 1, 0, true, 'end', textWidth, descriptionHeight);
+            canvas.save();
+            canvas.translate(left, descriptionTop);
+            description.draw(canvas);
+            canvas.restore();
         }
+        textPaint.textSize = 15 * $fontScale;
+        let x = left;
         if (item.pack.age) {
-            textPaint.color = colorOnTertiaryContainer;
-            staticLayout = new StaticLayout(' ' + item.pack.age + '+ ', textPaint, w - dx, LayoutAlignment.ALIGN_NORMAL, 1, 0, false);
-            const width = staticLayout.getLineWidth(0);
-            const height = staticLayout.getHeight();
-            canvas.translate(dx + 60, h - height - 10);
-            textPaint.setColor(colorTertiaryContainer);
-            canvas.drawRoundRect(-4, -1, width + 4, height + 1, height / 2, height / 2, textPaint);
-            textPaint.color = colorOnTertiaryContainer;
-            staticLayout.draw(canvas);
+            x += drawBadge(canvas, item.pack.age + '+', x, badgesTop) + 8;
         }
-        if (item.pack.extra?.episodeCount) {
-            textPaint.color = colorOnTertiaryContainer;
-            staticLayout = new StaticLayout(' ' + lc('episodes', item.pack.extra?.episodeCount) + ' ', textPaint, w - dx, LayoutAlignment.ALIGN_NORMAL, 1, 0, false);
-            const width = staticLayout.getLineWidth(0);
-            const height = staticLayout.getHeight();
-            canvas.translate(dx + 60, h - height - 10);
-            if (!isEInk) {
-                textPaint.setColor(colorTertiaryContainer);
-                canvas.drawRoundRect(-4, -1, width + 4, height + 1, height / 2, height / 2, textPaint);
-            }
-            textPaint.color = colorOnTertiaryContainer;
-            staticLayout.draw(canvas);
+        const infos = [
+            item.pack.extra?.episodeCount ? lc('episodes', item.pack.extra.episodeCount) : null,
+            item.pack.size && !isNaN(item.pack.size) ? filesize(item.pack.size, { output: 'string', round: 0 }) : null
+        ].filter((info) => !!info);
+        if (infos.length) {
+            textPaint.color = isEInk ? 'black' : colorOnSurfaceVariant;
+            const label = new StaticLayout(infos.join(' · '), textPaint, w - x - 14, LayoutAlignment.ALIGN_NORMAL, 1, 0, false, 'end', w - x - 14, 24 * $fontScale);
+            canvas.save();
+            canvas.translate(x, badgesTop + 2);
+            label.draw(canvas);
+            canvas.restore();
+        }
+    }
+
+    /** pill with the text inside, a sticker (filled) or outlined on e-ink; returns its width */
+    function drawBadge(canvas: Canvas, text: string, x: number, y: number) {
+        textPaint.color = isEInk ? 'black' : colorOnTertiaryContainer;
+        textPaint.fontWeight = 'bold';
+        const layout = new StaticLayout(text, textPaint, 1000, LayoutAlignment.ALIGN_NORMAL, 1, 0, false);
+        const paddingX = 10 * $fontScale;
+        const width = layout.getLineWidth(0) + 2 * paddingX;
+        const height = layout.getHeight() + 4;
+        canvas.save();
+        canvas.translate(x, y);
+        if (isEInk) {
+            textPaint.setStyle(Style.STROKE);
+            textPaint.strokeWidth = 2;
+            canvas.drawRoundRect(1, 1, width - 1, height - 1, height / 2, height / 2, textPaint);
+            textPaint.setStyle(Style.FILL);
+        } else {
+            textPaint.color = colorTertiaryContainer;
+            canvas.drawRoundRect(0, 0, width, height, height / 2, height / 2, textPaint);
+        }
+        canvas.translate(paddingX, 2);
+        textPaint.color = isEInk ? 'black' : colorOnTertiaryContainer;
+        layout.draw(canvas);
+        canvas.restore();
+        textPaint.fontWeight = 'normal';
+        return width;
+    }
+
+    function drawCardText(item: Item, canvas: Canvas, w: number) {
+        const left = 2 * CARD_PADDING;
+        const top = 2 * CARD_PADDING + getCardCoverSize() + 2;
+        textPaint.textSize = 18 * $fontScale;
+        textPaint.fontWeight = 'bold';
+        textPaint.color = isEInk ? 'black' : colorOnBackground;
+        const title = new StaticLayout(item.pack.title, textPaint, w - 2 * left, LayoutAlignment.ALIGN_NORMAL, 1, 0, true, 'end', w - 2 * left, 2 * 24 * $fontScale);
+        canvas.save();
+        canvas.translate(left, top);
+        title.draw(canvas);
+        canvas.restore();
+        textPaint.fontWeight = 'normal';
+        textPaint.textSize = 15 * $fontScale;
+        const badgesTop = top + Math.min(title.getHeight(), 2 * 24 * $fontScale) + 6;
+        let x = left;
+        if (item.pack.age) {
+            x += drawBadge(canvas, item.pack.age + '+', x, badgesTop) + 8;
+        }
+        const episodeCount = item.pack.extra?.episodeCount;
+        if (episodeCount) {
+            textPaint.color = isEInk ? 'black' : colorOnSurfaceVariant;
+            textPaint.fontWeight = 'bold';
+            const label = new StaticLayout(lc('episodes', episodeCount), textPaint, w - x - left, LayoutAlignment.ALIGN_NORMAL, 1, 0, false);
+            canvas.save();
+            canvas.translate(x, badgesTop + 2);
+            label.draw(canvas);
+            canvas.restore();
+            textPaint.fontWeight = 'normal';
         }
     }
 
     async function showSelectedOptions(event) {
-        const options = new ObservableArray([
-            { icon: 'mdi-folder-swap', id: 'move_folder', name: lc('move_folder') },
-            { id: 'delete', name: lc('delete'), icon: 'mdi-delete', color: colorError }
-        ] as OptionType);
-        return showPopoverMenu({
+        const options = [
+            { icon: 'lucide-folder-input', id: 'move_folder', name: lc('move_folder') },
+            { id: 'delete', name: lc('delete'), icon: 'lucide-trash-2', color: colorError }
+        ];
+        return showActionMenu({
             options,
-            anchor: event.object,
-            vertPos: VerticalPosition.BELOW,
-
+            anchor: getMenuAnchor(event.object),
             onClose: async (item) => {
                 try {
                     switch (item.id) {
@@ -917,7 +998,7 @@
         try {
             const ColorPickerView = (await import('~/components/common/ColorPickerView.svelte')).default;
             // const result: any = await showModal({ page: Settings, fullscreen: true, props: { position } });
-            const anchorView = event.object as View;
+            const anchorView = getMenuAnchor(event.object);
             const color: string = await showPopover({
                 backgroundColor: colorSurfaceContainer,
                 vertPos: VerticalPosition.BELOW,
@@ -944,40 +1025,58 @@
         }
     }
 
-    function onFolderCanvasDraw(item: Item, { canvas, object }: { canvas: Canvas; object: CanvasView }) {
+    const folderIconPaint = new Paint();
+    folderIconPaint.setTextAlign(Align.CENTER);
+    // a folder: its icon in a cookie (a circle on iOS and e-ink), the name and the count
+    function onFolderCanvasDraw(item: Item, { canvas }: { canvas: Canvas; object: CanvasView }) {
         const w = canvas.getWidth();
         const h = canvas.getHeight();
-        const dx = 10;
         const { folder } = item;
-        textPaint.color = colorOnBackground;
-        const topText = createNativeAttributedString({
-            spans: [
-                {
-                    fontFamily: $fonts.mdi,
-                    fontSize: 20 * $fontScale,
-                    color: !$folderBackgroundColor && folder.color ? folder.color : colorOutline,
-                    lineHeight: 24 * $fontScale,
-                    text: 'mdi-folder '
-                },
-                {
-                    fontSize: 16 * $fontScale,
-                    fontWeight: 'bold',
-                    lineBreak: 'end',
-                    lineHeight: 18 * $fontScale,
-                    text: folder.name
-                },
-                {
-                    fontSize: 14 * $fontScale,
-                    color: colorOutline,
-                    lineHeight: (condensed ? 14 : 20) * $fontScale,
-                    text: '\n' + lc('packs_count', item.folder.count)
+        const accent = !$folderBackgroundColor && folder.color ? folder.color : colorPrimary;
+        const iconRadius = 24;
+        const iconCenterX = 14 + iconRadius;
+        const iconCenterY = h / 2;
+        if (!isEInk) {
+            textPaint.color = colorPrimaryContainer;
+            if (__ANDROID__) {
+                const path = new Path();
+                const points = getCookiePoints(iconCenterX, iconCenterY, iconRadius, 8);
+                path.moveTo(points[0], points[1]);
+                for (let index = 2; index < points.length; index += 2) {
+                    path.lineTo(points[index], points[index + 1]);
                 }
-            ]
-        });
+                path.close();
+                canvas.drawPath(path, textPaint);
+            } else {
+                canvas.drawCircle(iconCenterX, iconCenterY, iconRadius, textPaint);
+            }
+        } else {
+            textPaint.color = 'black';
+            textPaint.setStyle(Style.STROKE);
+            textPaint.strokeWidth = 2;
+            canvas.drawCircle(iconCenterX, iconCenterY, iconRadius - 1, textPaint);
+            textPaint.setStyle(Style.FILL);
+        }
+        folderIconPaint.fontFamily = 'lucide';
+        folderIconPaint.textSize = 26;
+        folderIconPaint.color = isEInk ? 'black' : accent;
+        canvas.drawText('lucide-folder', iconCenterX, iconCenterY + 9, folderIconPaint);
+
+        const dx = 2 * 14 + 2 * iconRadius - 4;
+        textPaint.fontWeight = 'bold';
+        textPaint.textSize = 18 * $fontScale;
+        textPaint.color = isEInk ? 'black' : colorOnBackground;
+        const title = new StaticLayout(folder.name, textPaint, w - dx - 10, LayoutAlignment.ALIGN_NORMAL, 1, 0, true, 'end', w - dx - 10, 24 * $fontScale);
+        textPaint.fontWeight = 'normal';
+        textPaint.textSize = 15 * $fontScale;
+        textPaint.color = isEInk ? 'black' : colorOnSurfaceVariant;
+        const caption = new StaticLayout(lc('packs_count', item.folder.count), textPaint, w - dx - 10, LayoutAlignment.ALIGN_NORMAL, 1, 0, true, 'end', w - dx - 10, 22 * $fontScale);
+        const total = title.getHeight() + caption.getHeight();
         canvas.save();
-        const staticLayout = new StaticLayout(topText, textPaint, w - dx, LayoutAlignment.ALIGN_NORMAL, 1, 0, true);
-        canvas.translate(dx, h / 2 - staticLayout.getHeight() / 2);
-        staticLayout.draw(canvas);
+        canvas.translate(dx, h / 2 - total / 2);
+        title.draw(canvas);
+        canvas.translate(0, title.getHeight());
+        caption.draw(canvas);
         canvas.restore();
     }
     let firstLayout = true;
@@ -994,17 +1093,39 @@
     }
 </script>
 
-<page
+<appPage
     bind:this={page}
     id="packList"
-    actionBarHidden={true}
     on:navigatedTo={onNavigatedTo}
-    on:navigatingFrom={() => search.unfocusSearch()}
+    on:navigatingFrom={() => Utils.dismissSoftInput()}
     on:layoutChanged={onLayoutChanged}
     on:loaded={(e) => __IOS__ && updateTitle(folder)}>
+    <ScreenBar
+        bind:this={screenBar}
+        backIcon={nbSelected > 0 ? 'lucide-x' : BACK_ICON}
+        canGoBack={nbSelected > 0 || !!folder}
+        onBack={actionBarOnGoBack}
+        scrollTargetId="packsList"
+        searchable={nbSelected === 0}
+        subtitle={null}
+        title={nbSelected > 0 ? l('selected', nbSelected) : title}
+        on:searchCancel={() => refresh(false, null)}
+        on:searchChange={onSearchChange}
+        on:titleTap={() => folder && nbSelected === 0 && renameFolder()}>
+        {#if nbSelected > 0}
+            <appBarItem class="screenBarIcon" icon="font://lucide-ellipsis-vertical" text={lc('options')} on:tap={showSelectedOptions} />
+        {:else}
+            {#if folder}
+                <appBarItem class="screenBarIcon" icon="font://lucide-palette" text={lc('folder_color')} on:tap={pickFolderColor} />
+            {/if}
+            <appBarItem class="screenBarIcon" icon="font://lucide-layout-grid" text={lc('look_of_list')} on:tap={selectViewStyle} />
+            <appBarItem class="screenBarIcon" icon={'font://' + (protectedArea ? 'lucide-lock' : 'lucide-menu')} text={lc('grown_ups')} on:tap={throttle(() => openGrownUps(), 500)} />
+        {/if}
+    </ScreenBar>
     <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,auto,*,auto">
         <collectionView
             bind:this={collectionView}
+            id="packsList"
             colWidth="50%"
             height="100%"
             ios:iosOverflowSafeArea={true}
@@ -1017,20 +1138,20 @@
             <Template key="folders" let:item>
                 <collectionView
                     bind:this={collectionView}
-                    colWidth={150}
-                    height={70}
+                    colWidth={196}
+                    height={84}
                     items={folderItems}
                     orientation="horizontal"
                     row={1}
-                    rowHeight={70}
+                    rowHeight={84}
                     ios:iosOverflowSafeArea={true}
                     visibility={folders?.length ? 'visible' : 'collapsed'}>
                     <Template let:item>
                         <canvasview
-                            backgroundColor={($folderBackgroundColor && item.folder.color) || isEInk ? 'transparent' : colorSurfaceContainerHigh}
-                            borderColor={colorOutline}
-                            borderRadius={12}
-                            borderWidth={1}
+                            backgroundColor={($folderBackgroundColor && item.folder.color) || isEInk ? 'transparent' : colorSurfaceContainer}
+                            borderColor="black"
+                            borderRadius={20}
+                            borderWidth={isEInk ? 2 : 0}
                             margin="0 8 0 8"
                             rippleColor={colorSurface}
                             on:tap={() => onItemTap(item)}
@@ -1046,23 +1167,25 @@
             <Template let:item>
                 <canvasview
                     class="card"
-                    borderWidth={viewStyle === 'card' || isEInk ? 1 : 0}
-                    height={getItemRowHeight(viewStyle) * $fontScale}
+                    backgroundColor={isEInk || viewStyle === 'card' ? 'transparent' : colorSurfaceContainer}
+                    borderWidth={isEInk ? 2 : 0}
+                    height={getItemRowHeight(viewStyle, $fontScale)}
                     on:tap={() => onItemTap(item)}
                     on:longPress={(e) => onItemLongPress(item, e)}
                     on:draw={(e) => onCanvasDraw(item, e)}>
                     <image
                         backgroundColor={isEInk ? null : item.pack.extra?.colors?.[0]}
-                        borderRadius={12}
+                        borderRadius={16}
                         decodeWidth={IMAGE_DECODE_WIDTH}
                         failureImageUri="res://icon_not_found"
+                        height={viewStyle === 'card' ? getCardCoverSize() : null}
                         horizontalAlignment={getImageHorizontalAlignment(viewStyle)}
                         margin={getImageMargin(viewStyle)}
                         rippleColor={colorSurface}
                         src={item.pack.getThumbnail()}
                         stretch={$episodicCoverFill && item.pack.isEpisodic ? 'aspectFill' : 'aspectFit'}
+                        verticalAlignment={viewStyle === 'card' ? 'top' : 'center'}
                         width={getItemImageWidth(viewStyle)} />
-                    <label class="cardLabel" row={1} text={getItemTitle(item, viewStyle)} verticalAlignment="bottom" visibility={viewStyle === 'card' ? 'visible' : 'hidden'} />
                     <SelectedIndicator horizontalAlignment="left" margin={10} selected={item.selected} />
                     <IconButton
                         horizontalAlignment="right"
@@ -1094,44 +1217,12 @@
                 width="80%"
                 transition:fade={{ duration: 200 }}>
                 <nimage flexShrink={2} src="res://icon_star" />
-                <label color={colorOnSurfaceVariant} flexShrink={0} fontSize={19} text={lc('no_pack_yet')} textAlignment="center" textWrap={true} />
+                <label color={colorOnSurfaceVariant} flexShrink={0} fontSize={22} fontWeight="600" text={lc('no_pack_yet')} textAlignment="center" textWrap={true} />
             </flexlayout>
         {/if}
 
-        <stacklayout
-            bind:this={fabHolder}
-            horizontalAlignment="right"
-            marginBottom={Math.min(60, $windowInset.bottom)}
-            orientation="horizontal"
-            row={2}
-            translateY={-bottomOffset}
-            verticalAlignment="bottom">
-            <mdbutton class="small-fab" horizontalAlignment="center" text="mdi-podcast" verticalAlignment="center" on:tap={throttle(() => openPodcasts(), 500)} />
-            <mdbutton class="small-fab" horizontalAlignment="center" text="mdi-file-document-plus-outline" verticalAlignment="center" on:tap={throttle(() => importPack(), 500)} />
-            <mdbutton class="fab" horizontalAlignment="center" text="mdi-cloud-download-outline" verticalAlignment="center" on:tap={throttle(() => downloadPack(), 500)} />
-        </stacklayout>
-        <CActionBar modalWindow={showSearch} onGoBack={actionBarOnGoBack} onTitleTap={folder ? () => (editingTitle = true) : null} {title}>
-            <mdbutton class="actionBarButton" text="mdi-magnify" variant="text" on:tap={() => search.showSearch()} />
-            <mdbutton class="actionBarButton" text="mdi-view-dashboard" variant="text" on:tap={selectViewStyle} />
-            {#if folder}
-                <mdbutton class="actionBarButton" accessibilityValue="settingsBtn" text="mdi-palette" variant="text" on:tap={pickFolderColor} />
-            {:else}
-                <mdbutton class="actionBarButton" accessibilityValue="settingsBtn" text="mdi-cogs" variant="text" on:tap={() => showSettings()} />
-            {/if}
-            <ActionBarSearch bind:this={search} slot="center" {refresh} bind:visible={showSearch} />
-        </CActionBar>
-        <!-- {#if nbSelected > 0} -->
-        {#if nbSelected > 0}
-            <CActionBar forceCanGoBack={true} onGoBack={unselectAll} title={l('selected', nbSelected)} titleProps={{ maxLines: 1, autoFontSize: true }}>
-                <!-- <mdbutton class="actionBarButton" text="mdi-share-variant" variant="text" visibility={nbSelected ? 'visible' : 'collapse'} on:tap={showImageExportPopover} /> -->
-                <mdbutton class="actionBarButton" text="mdi-dots-vertical" variant="text" on:tap={showSelectedOptions} />
-            </CActionBar>
-        {/if}
-        {#if editingTitle}
-            <EditNameActionBar {folder} bind:editingTitle />
-        {/if}
         {#if __IOS__}
             <absolutelayout backgroundColor={colorBackground} height={$windowInset.bottom} row={2} verticalAlignment="bottom" />
         {/if}
     </gridlayout>
-</page>
+</appPage>

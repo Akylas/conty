@@ -31,6 +31,10 @@ DEV_LOG && console.log('theme', 'start');
 
 export let useDynamicColors = colorTheme === 'dynamic';
 export let isEInk = colorTheme === 'eink';
+/** iOS liquid glass surfaces: everything else is tonal (Android) or flat (e-ink) */
+export let isGlass = __IOS__ && !isEInk;
+/** Material 3 Expressive cookie shapes, Android only */
+export let isCookie = __ANDROID__ && !isEInk;
 
 let started = false;
 let autoDarkToBlack = getBoolean('auto_black', false);
@@ -265,6 +269,8 @@ export function start() {
         colorTheme = newColorTheme;
         useDynamicColors = colorTheme === 'dynamic';
         isEInk = colorTheme === 'eink';
+        isGlass = __IOS__ && !isEInk;
+        isCookie = __ANDROID__ && !isEInk;
         currentColorTheme.set(colorTheme);
         if (__ANDROID__) {
             if (colorTheme !== DEFAULT_COLOR_THEME) {

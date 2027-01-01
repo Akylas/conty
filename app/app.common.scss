@@ -6,39 +6,39 @@
     --windowInsetLeft: 0;
     --windowInsetRight: 0;
     --fontScale: 1;
-    --colorPrimary: #006E25;
-    --colorOnPrimary: #ffffff;
-    --colorPrimaryContainer: #98F89C;
-    --colorOnPrimaryContainer: #002106;
-    --colorSecondary: #526350;
+    --colorPrimary: #5B45D6;
+    --colorOnPrimary: #FFFFFF;
+    --colorPrimaryContainer: #E3DEFF;
+    --colorOnPrimaryContainer: #1D0F66;
+    --colorSecondary: #5B5870;
     --colorOnSecondary: #FFFFFF;
-    --colorSecondaryContainer: #D5E8D0;
-    --colorOnSecondaryContainer: #101F10;
-    --colorTertiary: #39656B;
+    --colorSecondaryContainer: #E1DEEC;
+    --colorOnSecondaryContainer: #14131C;
+    --colorTertiary: #7A5A00;
     --colorOnTertiary: #FFFFFF;
-    --colorTertiaryContainer: #BCEBF2;
-    --colorOnTertiaryContainer: #001F23;
-    --colorBackground: #FCFDF7;
-    --colorOnBackground: #1A1C19;
-    --colorError: #BA1A1A;
+    --colorTertiaryContainer: #FFE29A;
+    --colorOnTertiaryContainer: #3B2B00;
+    --colorBackground: #F7F6FB;
+    --colorOnBackground: #14131C;
+    --colorError: #B3261E;
     --colorOnError: #FFFFFF;
-    --colorErrorContainer: #FFDAD6;
-    --colorOutline: #72796F;
-    --colorOutlineVariant: #C2C9BD;
+    --colorErrorContainer: #F9DEDC;
+    --colorOutline: #5E5C70;
+    --colorOutlineVariant: #B9B6C8;
     --colorOnSurfaceDisabled: #00000055;
-    --colorSurfaceVariant: #DEE5D9;
-    --colorOnSurfaceVariant: #424940;
-    --colorSurface: #F9FAF4;
-    --colorOnSurface: #1A1C19;
+    --colorSurfaceVariant: #E1DEEC;
+    --colorOnSurfaceVariant: #464455;
+    --colorSurface: #F7F6FB;
+    --colorOnSurface: #14131C;
     --colorOnSurfaceInverse: #000000;
-    --colorSurfaceContainer: #C2C9BD;
-    --popupMenuBackground: #C2C9BD;
+    --colorSurfaceContainer: #ECEAF4;
+    --popupMenuBackground: #ECEAF4;
 
     --mdiFontFamily: #{$mdiFontFamily};
 
     --navigationBarHeight: 0;
-    --actionBarButtonHeight: 50;
-    --actionBarHeight: 60;
+    --actionBarButtonHeight: 56;
+    --actionBarHeight: 64;
 }
 
 // .lato {
@@ -48,6 +48,7 @@
 .mdi {
     font-family: $mdiFontFamily;
 }
+
 
 // mdprogress {
 //     color: var(--colorPrimary);
@@ -133,33 +134,39 @@ frame {
 }
 
 .sectionHeader {
-    font-size: 15;
-    font-weight: 500;
-    color: var(--colorPrimary);
-    padding: 5 5 5 16;
+    font-size: 14;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06;
+    color: var(--colorOutline);
+    padding: 22 28 8 28;
+
+    .ns-eink & {
+        color: black;
+    }
 }
 
 
 
 .sectionBigHeader {
-    font-size: 20;
-    font-weight: 500;
+    font-size: 22;
+    font-weight: 700;
     color: var(--colorPrimary);
     padding: 4 0 10 0;
 }
 
 
 .actionBarTitle {
-    font-size: 22;
-    max-font-size: 22;
+    font-size: 26;
+    max-font-size: 30;
     white-space: normal;
-    font-weight: 400;
+    font-weight: 700;
     padding: 0 16 0 16;
     color: var(--colorOnBackground);
 }
 
 .actionBarSubtitle {
-    font-size: 13;
+    font-size: 15;
     color: var(--colorOnBackground);
 }
 
@@ -236,16 +243,16 @@ textfield,
     color: var(--colorOnPrimaryContainer);
     shape: medium;
     elevation: 2;
-    font-size: 24;
+    font-size: 28;
     padding: 0;
     margin: 16;
-    width: 56;
-    height: 56;
+    width: 64;
+    height: 64;
 
     .ns-eink & {
         elevation: 0;
         border-color: black;
-        border-width: 1;
+        border-width: 2;
     }
 }
 
@@ -260,13 +267,13 @@ textfield,
     font-size: 24;
     padding: 0;
     margin: 8;
-    width: 40;
-    height: 40;
+    width: 48;
+    height: 48;
 
     .ns-eink & {
         elevation: 0;
         border-color: black;
-        border-width: 1;
+        border-width: 2;
     }
 }
 
@@ -305,15 +312,15 @@ textfield,
 
 .whiteSmallActionBarButton {
     @extend .whiteActionBarButton;
-    width: 40;
-    height: 40;
+    width: 48;
+    height: 48;
 }
 
 .cardLabel {
-    border-radius: 0 0 12 12;
-    font-size: 14;
-    font-weight: 500;
-    padding: 4;
+    border-radius: 0 0 24 24;
+    font-size: 16;
+    font-weight: 700;
+    padding: 8 6 8 6;
     text-align: center;
     // background: linear-gradient(0deg, rgb(255, 255, 255) 0%, rgba(255, 255, 255, 0.4) 70%, rgba(255, 255, 255, 0) 100%);
     background-color: var(--colorBackground);
@@ -326,8 +333,8 @@ textfield,
 
 .einkBordered {
     .ns-eink & {
-        border-color: var(--colorOutlineVariant);
-        border-width: 1;
+        border-color: black;
+        border-width: 2;
     }
 }
 
@@ -335,17 +342,18 @@ textfield,
     margin: 8;
     background-color: var(--colorSurfaceContainerHigh);
     border-color: var(--colorOutlineVariant);
-    border-radius: 12;
+    border-radius: 24;
 
     .ns-eink & {
         background-color: transparent;
-        border-width: 1;
+        border-color: black;
+        border-width: 2;
     }
 }
 
 // player bar + fullscreen player
 .playerIconButton {
-    @extend .mdi;
+    @extend .lucide;
     shape: round;
     padding: 0;
     margin: 0;
@@ -362,13 +370,13 @@ textfield,
 }
 
 .playerPlayButton {
-    @extend .mdi;
+    @extend .lucide;
     shape: round;
     padding: 0;
     margin: 0;
-    width: 44;
-    height: 44;
-    font-size: 26;
+    width: 52;
+    height: 52;
+    font-size: 28;
     elevation: 0;
     background-color: var(--colorPrimary);
     ripple-color: var(--colorOnPrimary);
@@ -382,20 +390,34 @@ textfield,
     .ns-eink & {
         background-color: white;
         color: black;
-        border-width: 1;
+        border-width: 2;
         border-color: black;
     }
 }
 
 .playerSideButton {
     @extend .playerPlayButton;
-    background-color: var(--colorSecondaryContainer);
-    ripple-color: var(--colorOnSecondaryContainer);
-    color: var(--colorOnSecondaryContainer);
+    background-color: var(--colorPrimaryContainer);
+    ripple-color: var(--colorOnPrimaryContainer);
+    color: var(--colorOnPrimaryContainer);
     shape: medium;
 
     .ns-eink & {
         background-color: white;
         color: black;
+        border-width: 2;
+        border-color: black;
     }
+}
+
+// the icons of the design (Lucide). After every class that extends .mdi: `class="actionBarButton lucide"` takes this font
+.lucide {
+    font-family: lucide;
+}
+
+// the glyphs of the native app bar (ScreenBar.svelte): the buttons take the css font of their item
+.screenBarIcon {
+    @extend .lucide;
+    color: var(--colorOnBackground);
+    font-size: 24;
 }

@@ -52,3 +52,10 @@ textfield[variant=none] {
     color: var(--colorOnSurface);
     ripple-color: var(--colorOnSurface);
 }
+
+.mono {
+    font-family: Menlo;
+}
+.playerSideButton {
+    width: 76;
+}

@@ -2,12 +2,11 @@
     import { lc } from '@nativescript-community/l';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { Pager } from '@nativescript-community/ui-pager';
-    import { ApplicationSettings, Color, EventData, GridLayout, Image, Page, Screen, SwipeDirection, TouchGestureEventData, Utils, View } from '@nativescript/core';
+    import { AccessibilityRole, ApplicationSettings, Color, EventData, GridLayout, Image, Page, Screen, SwipeDirection, TouchGestureEventData, Utils, View } from '@nativescript/core';
     import { debounce } from '@nativescript/core/utils';
     import { onDestroy, onMount } from 'svelte';
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import CActionBar from '@shared/components/CActionBar.svelte';
     import {
         PackStartEvent,
         PackStopEvent,
@@ -25,14 +24,21 @@
         onlyInverseLuniiTypeImages
     } from '~/handlers/StoryHandler';
     import { formatDuration } from '~/helpers/formatter';
-    import { colorTheme, isEInk } from '~/helpers/theme';
+    import { colorTheme, isCookie, isEInk, isGlass } from '~/helpers/theme';
     import { Pack, Stage, Story } from '~/models/Pack';
     import { getBGServiceInstance } from '~/services/BgService';
     import { onSetup, onUnsetup } from '~/services/BgService.common';
     import { showError } from '@shared/utils/showError';
     import { closeModal } from '@shared/utils/svelte/ui';
-    import { openLink, playStory, showAllPlayablePackStories, showSnackMessage } from '~/utils/ui';
+    import { openLink, playStory } from '~/utils/ui';
     import { colors, coverSharedTransitionTag, fontScale, isLandscape, screenWidthDips, windowInset } from '~/variables';
+    import { animateValue } from '~/utils/animate';
+    import { COVER_THUMB_SIZE, DOCK_HEIGHT, dockProgress, getCoverSize, lerp, textSizeButtonVisible } from '~/utils/playerLayout';
+    import CookieButton from '~/components/player/CookieButton.svelte';
+    import FooterChip from '~/components/player/FooterChip.svelte';
+    import RoundButton from '~/components/common/RoundButton.svelte';
+    import PlayerBackdrop from '~/components/player/PlayerBackdrop.svelte';
+    import SegmentedSwitch from '~/components/common/SegmentedSwitch.svelte';
     import { CanvasView, LayoutAlignment, Paint, StaticLayout } from '@nativescript-community/ui-canvas';
     import { CARD_RATIO } from '~/utils/constants';
     import { alert } from '@nativescript-community/ui-dialogs';
@@ -43,6 +49,14 @@
     import { DEFAULT_TRANSCRIPTION, SETTINGS_TRANSCRIPTION } from '~/utils/constants';
 
     const PAGER_PAGE_PADDING = 16;
+    const PAGE_ANIMATION_DURATION = 360;
+    const SETTINGS_LYRICS_TEXT_SIZE = 'lyrics_text_size';
+    // the three steps of the Aa control
+    const LYRICS_TEXT_SIZES = [22, 26, 30];
+    // the title is 30 on the cover page and 19 next to the thumbnail, the chapter line 16 and 13, the transport 76/104 and 44/56
+    const TITLE_SMALL_SCALE = 19 / 30;
+    const CHAPTER_SMALL_SCALE = 13 / 16;
+    const TRANSPORT_SMALL_SCALE = 0.55;
 
     const textPaint = new Paint();
     interface Item {
@@ -54,6 +68,7 @@
 <script lang="ts">
     // technique for only specific properties to get updated on store change
     let {
+        colorOnPrimaryContainer,
         colorOnSecondaryContainer,
         colorOnSurface,
         colorOnSurfaceVariant,
@@ -61,12 +76,15 @@
         colorOutline,
         colorOutlineVariant,
         colorPrimary,
+        colorPrimaryContainer,
         colorSecondaryContainer,
+        colorSurface,
         colorSurfaceContainer,
         colorSurfaceContainerHigh,
         colorTertiaryContainer
     } = $colors;
     $: ({
+        colorOnPrimaryContainer,
         colorOnSecondaryContainer,
         colorOnSurface,
         colorOnSurfaceVariant,
@@ -74,16 +92,17 @@
         colorOutline,
         colorOutlineVariant,
         colorPrimary,
+        colorPrimaryContainer,
         colorSecondaryContainer,
+        colorSurface,
         colorSurfaceContainer,
         colorSurfaceContainerHigh,
         colorTertiaryContainer
     } = $colors);
-    // iOS centers the text over the glass, Android follows Material and aligns it left
-    const textAlignment = __IOS__ ? 'center' : 'left';
-    // inside the glass surface on iOS buttons stay flat (no glass stacked on glass)
-    const iconVariant = __IOS__ ? 'plain' : 'text';
-    const playVariant = __IOS__ ? 'filled' : 'text';
+    $: footerColor = isEInk ? 'black' : isGlass ? colorOnSurface : colorOnPrimaryContainer;
+    // a wash from the cover color that fades into the plain surface, it is gone on the words page
+    $: washColor = (pack || story?.pack)?.extra?.colors?.[0];
+    $: washImage = washColor ? `linear-gradient(to bottom, ${new Color(washColor).setAlpha(Math.round(110 * (1 - ew))).toString()}, ${new Color(colorSurface).setAlpha(0).toString()} 60%)` : null;
     let page: NativeViewElementNode<Page>;
     let pager: NativeViewElementNode<Pager>;
     let storyCoverImage: NativeViewElementNode<Image>;
@@ -122,14 +141,29 @@
     // lyrics follow the position inside the audio file being played
     let audioTime = 0;
     let audioPath: string;
+    // the words page is the Read page of the player, `e` goes from 0 (cover) to 1 (words)
     let showLyrics = false;
+    let e = 0;
+    let stopPageAnimation: () => void;
+    let lyricsTextSizeIndex = Math.min(LYRICS_TEXT_SIZES.length - 1, Math.max(0, ApplicationSettings.getNumber(SETTINGS_LYRICS_TEXT_SIZE, 1)));
+    // up next: the story playing is the first of the queue
+    let queueCount = 0;
+    function setPage(read: boolean, animated = !isEInk) {
+        showLyrics = read;
+        const target = read ? 1 : 0;
+        stopPageAnimation?.();
+        if (!animated || e === target) {
+            e = target;
+            return;
+        }
+        stopPageAnimation = animateValue(e, target, PAGE_ANIMATION_DURATION, (value) => (e = value));
+    }
     let currentStage: Stage;
     let currentImage: any;
     let showReplay = false;
     let progress = 0;
     let playingInfo: PlayingInfo = null;
     let pack: Pack = null;
-    let packHasStories = false;
     let story: Story = null;
     let playerStateInterval;
     let hideOtherPageItems = false;
@@ -151,6 +185,8 @@
 
     onMount(() => {});
     onDestroy(() => {
+        stopPageAnimation?.();
+        playlist?.off('change', onPlaylistChange);
         stopPlayerInterval();
         storyHandler?.off(PlaybackEvent, onPlayerState);
         storyHandler?.off(PackStartEvent, onPackStart);
@@ -160,10 +196,39 @@
         storyHandler?.off(StoryStopEvent, onStoryStop);
         state = 'stopped';
     });
+    // layout numbers of the design boards, all the bottom ones follow the bottom inset
+    const coverSize = getCoverSize(screenWidthDips, Screen.mainScreen.heightDIPs);
+    $: coverTop = $windowInset.top + 64;
+    $: titleTop = coverTop + coverSize + 18;
+    $: titleHeight = Math.ceil(30 * $fontScale * 1.25);
+    $: chapterTop = titleTop + titleHeight + 6;
+    // on the words page the title sits at the top of the header block and the chapter line under it
+    $: titleShift = coverTop + 8 - titleTop;
+    $: chapterShift = coverTop + 32 - chapterTop;
+    $: base = Math.max($windowInset.bottom, 20);
+    $: dockBottom = Math.max(base - 10, 8);
+    $: dockTop = dockBottom + DOCK_HEIGHT;
+    $: pillWidth = (screenWidthDips - $windowInset.left - $windowInset.right - 44) / 2;
+    $: ew = dockProgress(e);
+    // the title and the chapter are scaled down and moved to the header: their width follows, to use all the room left
+    $: headlineWidth = (screenWidthDips - $windowInset.left - $windowInset.right - 24 - 24 - lerp(0, 70, e)) / lerp(1, TITLE_SMALL_SCALE, e);
+    $: chapterWidth = (screenWidthDips - $windowInset.left - $windowInset.right - 24 - 24 - lerp(0, 70, e)) / lerp(1, CHAPTER_SMALL_SCALE, e);
+    const pageOptions = [
+        { id: 'cover', label: lc('cover'), icon: 'lucide-image' },
+        { id: 'read', label: lc('read'), icon: 'lucide-book-open' }
+    ];
+    $: titleText = story ? (story.pack?.isEpisodic ? story.pack.title : story.name) : pack ? getStageName(currentStage) : ' ';
+    $: chapterLine = story?.pack?.isEpisodic ? (story.episode ? `${lc('chapter')} ${story.episode} · ${story.name}` : story.name) : null;
+
     let playlist: Playlist;
+    function onPlaylistChange() {
+        queueCount = Math.max((playlist?.length ?? 0) - 1, 0);
+    }
     onSetup(async (handler) => {
         storyHandler = handler;
         playlist = getBGServiceInstance().storyHandler.playlist;
+        playlist.on('change', onPlaylistChange);
+        onPlaylistChange();
         handler.on(PlaybackEvent, onPlayerState);
         handler.on(StagesChangeEvent, onStageChanged);
         handler.on(PackStartEvent, onPackStart);
@@ -196,6 +261,7 @@
     onUnsetup((handler) => {
         DEV_LOG && console.log('onUnsetup', !!handler);
         storyHandler = null;
+        playlist?.off('change', onPlaylistChange);
         handler?.off(PlaybackEvent, onPlayerState);
         handler?.off(StagesChangeEvent, onStageChanged);
         handler?.off(PackStartEvent, onPackStart);
@@ -235,11 +301,10 @@
     function onPackStart(event) {
         // state = 'play';
         pack = event.pack;
-        packHasStories = pack.hasStories();
         progress = 0;
         currentTime = 0;
         showReplay = false;
-        DEV_LOG && console.log('Fullscreen', 'onPackStart', packHasStories, JSON.stringify(playingInfo));
+        DEV_LOG && console.log('Fullscreen', 'onPackStart', JSON.stringify(playingInfo));
     }
     function onStoryStart(event) {
         // state = 'play';
@@ -253,7 +318,6 @@
         colorMatrix = null;
         if (!pack && story.pack) {
             pack = story.pack;
-            packHasStories = pack.hasStories();
         }
         DEV_LOG && console.log('Fullscreen', 'onStoryStart', !!story, currentImage, JSON.stringify(playingInfo));
     }
@@ -287,7 +351,7 @@
         DEV_LOG && console.log('Fullscreen', 'onStoryStop', event.closeFullscreenPlayer);
         currentImage = null;
         story = null;
-        showLyrics = false;
+        setPage(false, false);
         stopPlayerInterval();
         if (!!event.closeFullscreenPlayer) {
             close();
@@ -402,19 +466,27 @@
         }
         storyHandler?.handleAction('ok');
     }
-    function toggleLyrics() {
-        if (!showLyrics && !ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION, DEFAULT_TRANSCRIPTION)) {
-            showSnackMessage({ text: lc('lyrics_disabled') });
+    function showPage(read: boolean) {
+        if (!story || read === showLyrics) {
             return;
         }
-        showLyrics = !showLyrics;
+        if (read && !ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION, DEFAULT_TRANSCRIPTION)) {
+            // the snack message lives under the modal
+            alert({ message: lc('lyrics_disabled'), okButtonText: lc('ok') });
+            return;
+        }
+        setPage(read);
         // paused, nothing refreshes the position: the lyrics start on the current line
         onPlayerProgressInterval();
     }
     function onCoverSwipe(event: { direction: SwipeDirection }) {
         if (event.direction === SwipeDirection.left || event.direction === SwipeDirection.right) {
-            toggleLyrics();
+            showPage(!showLyrics);
         }
+    }
+    function cycleLyricsTextSize() {
+        lyricsTextSizeIndex = (lyricsTextSizeIndex + 1) % LYRICS_TEXT_SIZES.length;
+        ApplicationSettings.setNumber(SETTINGS_LYRICS_TEXT_SIZE, lyricsTextSizeIndex);
     }
     function onLyricsSeek(event: CustomEvent<number>) {
         storyHandler?.setPlayerTimestamp(event.detail);
@@ -442,18 +514,6 @@
     function onNavigatedFrom(args): void {
         stopPlayerInterval();
     }
-    async function showAllPlayableStories() {
-        try {
-            const data = await showAllPlayablePackStories(pack || story?.pack, true);
-            if (data?.story) {
-                const index = data.stories.findIndex((s) => s.id === data.story.id);
-                storyHandler.playlist.splice(0, storyHandler.playlist.length, ...data.stories.slice(index).map((s) => ({ story: s })));
-                playStory(data?.story as Story, false, false);
-            }
-        } catch (error) {
-            showError(error);
-        }
-    }
     async function onLinkTap(e) {
         try {
             openLink(e.link);
@@ -476,15 +536,22 @@
             showError(error);
         }
     }
-    async function showPlaylist() {
+    async function showChaptersQueue(tab: 'chapters' | 'queue') {
         try {
-            const component = (await import('~/components/PlaylistView.svelte')).default;
-            await showBottomSheet({
+            const component = (await import('~/components/ChaptersQueueSheet.svelte')).default;
+            const data = await showBottomSheet({
                 view: component as any,
                 props: {
+                    pack: pack || story?.pack,
+                    tab,
                     trackingScrollView: 'collectionView'
                 }
             });
+            if (data?.story) {
+                const index = data.stories.findIndex((s) => s.id === data.story.id);
+                storyHandler.playlist.splice(0, storyHandler.playlist.length, ...data.stories.slice(index).map((s) => ({ story: s })));
+                playStory(data.story as Story, false, false);
+            }
         } catch (error) {
             showError(error);
         }
@@ -537,201 +604,254 @@
     bind:this={page}
     id="fullscreen"
     actionBarHidden={true}
-    backgroundColor={isEInk ? 'white' : colorSurfaceContainer}
-    navigationBarColor={isEInk ? 'white' : colorSurfaceContainer}
+    backgroundColor={isEInk ? 'white' : colorSurface}
+    navigationBarColor={isEInk ? 'white' : colorSurface}
     {statusBarStyle}
     on:navigatedFrom={onNavigatedFrom}
     on:sharedElementTo={onSharedElement}
     on:sharedElementFrom={onSharedElement}>
-    <!-- the backdrop is full bleed (under the system bars), only the controls are padded by the insets -->
-    <gridlayout>
-        {#if __IOS__ && !isEInk}
-            <image {colorMatrix} opacity={0.9} src={currentImage} stretch="aspectFill" />
-            <gridlayout iosBlurEffect="system-ultra-thin-material" />
-        {/if}
-        <gridlayout paddingBottom={$windowInset.bottom} paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,*,auto, auto, auto,auto">
-            <flexlayout flexDirection="column" row={1}>
-                <!-- <GridLayout row="2" verticalAlignment="center"> -->
+    <!-- one layout, the page is the single value `e` (0 cover, 1 words): the elements only move with translate, scale and opacity -->
+    <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right}>
+        <PlayerBackdrop {colorMatrix} image={currentImage} {washImage} />
 
-                <gridlayout flexGrow={1} flexShrink={0} height={0.8 * screenWidthDips * 0.86} row={2} on:layoutChanged={onPagerHolderLayoutChanged}>
-                    <!-- {#if __IOS__ || pack} -->
-                    <pager
-                        bind:this={pager}
-                        disableAnimation={isEInk}
-                        {items}
-                        marginLeft={hideOtherPageItems ? pagerPeaking : 0}
-                        marginRight={hideOtherPageItems ? pagerPeaking : 0}
-                        orientation="horizontal"
-                        peaking={hideOtherPageItems ? 0 : pagerPeaking}
-                        preserveIndexOnItemsChange={true}
-                        selectedIndex={selectedStageIndex}
-                        visibility={!!pack ? 'visible' : 'collapse'}
-                        on:selectedIndexChange={onPagerChanged}>
-                        <Template let:index let:item>
-                            <gridlayout padding={PAGER_PAGE_PADDING - 10} on:tap={onOkButtonIfOption}>
-                                <!-- we need another gridlayout because elevation does not work on Image on iOS -->
-                                <gridlayout class="einkBordered" borderRadius={28} horizontalAlignment="center" verticalAlignment="center">
-                                    <image id="cover" borderRadius={28} colorMatrix={item.imageMatrix} sharedTransitionTag={`cover_${index}`} src={item.image} />
-                                </gridlayout>
-                            </gridlayout>
-                        </Template>
-                    </pager>
-                    <!-- {/if} -->
-                    <!-- we need another gridlayout because elevation does not work on Image on iOS -->
-                    <!-- {#if __IOS__ || story} -->
-                    <gridlayout marginLeft={pagerPeaking} marginRight={pagerPeaking} visibility={story && !showLyrics ? 'visible' : 'collapse'} on:swipe={onCoverSwipe} on:tap={toggleLyrics}>
-                        <canvasview
-                            bind:this={storyCanvas}
-                            class="einkBordered"
-                            borderRadius={28}
-                            horizontalAlignment="center"
-                            margin={PAGER_PAGE_PADDING - 10}
-                            verticalAlignment="center"
-                            on:draw={onStoryDraw}>
-                            <image bind:this={storyCoverImage} borderRadius={28} {colorMatrix} sharedTransitionTag={$coverSharedTransitionTag} src={currentImage} />
-                            {#if story?.images?.length > 1}
-                                <stacklayout
-                                    height={50}
-                                    horizontalAlignment="center"
-                                    marginBottom={5}
-                                    orientation="horizontal"
-                                    verticalAlignment="bottom"
-                                    visibility={story.images?.length ? 'visible' : 'hidden'}>
-                                    {#each story.images as image}
-                                        <gridlayout borderColor={colorOutline} borderRadius={10} borderWidth={1} horizontalAlignment="center" margin={3} verticalAlignment="center">
-                                            <image borderRadius={10} {colorMatrix} opacity={0.6} src={story.pack?.getImage(image)} />
-                                        </gridlayout>
-                                    {/each}
-                                </stacklayout>
-                            {/if}
-                        </canvasview>
-                    </gridlayout>
-                    <!-- {/if} -->
-                    {#if story && showLyrics}
-                        <gridlayout on:swipe={onCoverSwipe}>
-                            <LyricsView {audioPath} packId={story.packId} time={audioTime} on:seek={onLyricsSeek} />
-                        </gridlayout>
-                    {/if}
-                    <!-- <collectionview
-                        backgroundColor="red"
-                        colWidth={60}
-                        height={60}
-                        items={story.images}
-                        orientation="horizontal"
-                        verticalAlignment="top"
-                        visibility={story?.images?.length ? 'visible' : 'hidden'}>
-                        <Template let:item>
-                            <gridlayout borderRadius={10} horizontalAlignment="center" verticalAlignment="center">
-                                <image borderRadius={10} sharedTransitionTag="cover" src={story.pack.getImage(item)} />
-                            </gridlayout>
-                        </Template>
-                    </collectionview> -->
-                </gridlayout>
-            </flexlayout>
-
-            <!-- </GridLayout> -->
-            <stacklayout margin="8 28 4 28" row={2}>
-                <label
-                    color={isEInk ? 'black' : colorOnSurface}
-                    fontSize={26}
-                    fontWeight="bold"
-                    lineBreak="end"
-                    maxLines={2}
-                    text={story?.name || (pack ? getStageName(currentStage) : story?.names?.filter((s) => !!s).join(' / ')) || ' '}
-                    {textAlignment} />
-                <label
-                    color={isEInk ? 'black' : colorOnSurfaceVariant}
-                    fontSize={15}
-                    html={packDescription(pack, story)}
-                    lineBreak="end"
-                    linkColor={colorPrimary}
-                    margin="4 0 0 0"
-                    maxLines={2}
-                    {textAlignment}
-                    on:linkTap={onLinkTap}
-                    on:tap={onDescriptionTap} />
-            </stacklayout>
-
-            <gridlayout height={44} margin="0 20 0 20" row={3} verticalAlignment="bottom" on:touch={onSeekTouch}>
-                <progress
-                    backgroundColor={isEInk ? 'lightgray' : colorSecondaryContainer}
-                    borderRadius={4}
-                    color={isEInk ? 'black' : colorPrimary}
-                    height={8}
-                    isUserInteractionEnabled={false}
-                    maxValue={100}
-                    padding={0}
-                    value={dragProgress ?? progress}
-                    verticalAlignment="center"
-                    wavy={state === 'playing' && !isEInk} />
+        <!-- words page -->
+        {#if story && (showLyrics || e > 0)}
+            <gridlayout isUserInteractionEnabled={ew > 0.5} marginBottom={dockTop + 16} marginTop={coverTop + 76} opacity={ew} translateX={(1 - ew) * 40} on:swipe={onCoverSwipe}>
+                <LyricsView {audioPath} packId={story.packId} textSize={LYRICS_TEXT_SIZES[lyricsTextSizeIndex]} time={audioTime} on:seek={onLyricsSeek} />
             </gridlayout>
-            <canvaslabel color={isEInk ? 'black' : colorOnSurfaceVariant} fontSize={14} height={18} margin="0 28 0 28" row={4}>
-                <cspan text={formatDuration(currentTime, 'mm:ss')} verticalAlignment="bottom" />
-                <cspan paddingRight={2} text={playingInfo && formatDuration(playingInfo.duration, 'mm:ss')} textAlignment="right" verticalAlignment="bottom" />
-            </canvaslabel>
-            <PlayerSurface borderRadius={48} elevated={false} horizontalAlignment="center" margin="12 0 20 0" row={5} tonal={false}>
-                <stacklayout orientation="horizontal" padding={__IOS__ && !isEInk ? '8 12 8 12' : 0}>
-                    <mdbutton
-                        class="playerSideButton"
-                        fontSize={30}
-                        height={64}
-                        horizontalAlignment="right"
-                        isEnabled={!story || playingInfo?.canPrev}
-                        margin="0 4 0 4"
-                        text={story ? 'mdi-skip-previous' : 'mdi-home'}
-                        variant={iconVariant}
-                        verticalAlignment="center"
-                        visibility={playingInfo?.canHome || story?.pack?.isEpisodic ? 'visible' : 'hidden'}
-                        width={80}
-                        on:tap={onHomeButton} />
-                    <mdbutton
-                        class="playerPlayButton"
-                        class:playing={state === 'playing'}
-                        elevation={0}
-                        fontSize={42}
-                        height={76}
-                        horizontalAlignment="right"
-                        margin="0 4 0 4"
-                        text={state === 'playing' ? 'mdi-pause' : pack && showReplay ? 'mdi-replay' : 'mdi-play'}
-                        variant={playVariant}
-                        verticalAlignment="center"
-                        width={104}
-                        on:tap={togglePlayState} />
-                    <mdbutton
-                        id="ok"
-                        class="playerSideButton"
-                        fontSize={30}
-                        height={64}
-                        horizontalAlignment="right"
-                        isEnabled={!story || playingInfo?.canNext}
-                        margin="0 4 0 4"
-                        text={story ? 'mdi-skip-next' : 'mdi-check'}
-                        variant={iconVariant}
-                        verticalAlignment="center"
-                        visibility={story ? (playingInfo?.canNext || story.pack?.isEpisodic ? 'visible' : 'hidden') : playingInfo?.canOk ? 'visible' : 'hidden'}
-                        width={80}
-                        on:tap={onOkButton} />
-                </stacklayout>
-            </PlayerSurface>
-            <CActionBar
-                backgroundColor="transparent"
-                buttonsDefaultVisualState="secondary"
-                labelsDefaultVisualState="secondary"
-                modalWindow={true}
-                onGoBack={close}
-                showMenuIcon={true}
-                textAlignment="center"
-                title={pack?.title || story?.name}
-                titleProps={{ id: 'actionBarTitle', autoFontSize: true, sharedTransitionTag: 'title' }}>
-                <mdbutton class="actionBarButton" defaultVisualState="secondary" text="mdi-playlist-music-outline" variant="text" on:tap={showPlaylist} />
-                <mdbutton
-                    class="actionBarButton"
-                    defaultVisualState="secondary"
-                    text="mdi-folder-music-outline"
-                    variant="text"
-                    visibility={packHasStories ? 'visible' : 'collapse'}
-                    on:tap={showAllPlayableStories} />
-            </CActionBar>
+        {/if}
+
+        <!-- cover page: the pager of a pack, or the cover of a story that shrinks to the header -->
+        <gridlayout height={coverSize} isUserInteractionEnabled={e < 0.5} marginTop={coverTop} verticalAlignment="top" on:layoutChanged={onPagerHolderLayoutChanged}>
+            <pager
+                bind:this={pager}
+                disableAnimation={isEInk}
+                {items}
+                marginLeft={hideOtherPageItems ? pagerPeaking : 0}
+                marginRight={hideOtherPageItems ? pagerPeaking : 0}
+                orientation="horizontal"
+                peaking={hideOtherPageItems ? 0 : pagerPeaking}
+                preserveIndexOnItemsChange={true}
+                selectedIndex={selectedStageIndex}
+                visibility={!!pack ? 'visible' : 'collapse'}
+                on:selectedIndexChange={onPagerChanged}>
+                <Template let:index let:item>
+                    <gridlayout padding={PAGER_PAGE_PADDING - 10} on:tap={onOkButtonIfOption}>
+                        <!-- we need another gridlayout because elevation does not work on Image on iOS -->
+                        <gridlayout class="einkBordered" borderRadius={28} horizontalAlignment="center" verticalAlignment="center">
+                            <image id="cover" borderRadius={28} colorMatrix={item.imageMatrix} sharedTransitionTag={`cover_${index}`} src={item.image} />
+                        </gridlayout>
+                    </gridlayout>
+                </Template>
+            </pager>
+            <!-- we need another gridlayout because elevation does not work on Image on iOS -->
+            <gridlayout
+                horizontalAlignment="center"
+                originX={0}
+                originY={0}
+                scaleX={lerp(1, COVER_THUMB_SIZE / coverSize, e)}
+                scaleY={lerp(1, COVER_THUMB_SIZE / coverSize, e)}
+                translateX={lerp(0, 24 - (screenWidthDips - coverSize) / 2, e)}
+                visibility={story ? 'visible' : 'collapse'}
+                width={coverSize}
+                on:swipe={onCoverSwipe}>
+                <canvasview bind:this={storyCanvas} class="einkBordered" borderRadius={28} elevation={isCookie ? 6 : 0} on:draw={onStoryDraw}>
+                    <image bind:this={storyCoverImage} borderRadius={28} {colorMatrix} sharedTransitionTag={$coverSharedTransitionTag} src={currentImage} />
+                    {#if story?.images?.length > 1}
+                        <stacklayout
+                            height={50}
+                            horizontalAlignment="center"
+                            marginBottom={5}
+                            opacity={1 - ew}
+                            orientation="horizontal"
+                            verticalAlignment="bottom"
+                            visibility={story.images?.length ? 'visible' : 'hidden'}>
+                            {#each story.images as image}
+                                <gridlayout borderColor={colorOutline} borderRadius={10} borderWidth={1} horizontalAlignment="center" margin={3} verticalAlignment="center">
+                                    <image borderRadius={10} {colorMatrix} opacity={0.6} src={story.pack?.getImage(image)} />
+                                </gridlayout>
+                            {/each}
+                        </stacklayout>
+                    {/if}
+                </canvasview>
+            </gridlayout>
+        </gridlayout>
+
+        <!-- title and chapter follow the cover into the header -->
+        <label
+            id="actionBarTitle"
+            color={isEInk ? 'black' : colorOnSurface}
+            fontSize={30 * $fontScale}
+            fontWeight="800"
+            height={titleHeight}
+            horizontalAlignment="left"
+            isUserInteractionEnabled={false}
+            lineBreak="end"
+            marginLeft={24}
+            marginTop={titleTop}
+            maxLines={1}
+            originX={0}
+            originY={0}
+            scaleX={lerp(1, TITLE_SMALL_SCALE, e)}
+            scaleY={lerp(1, TITLE_SMALL_SCALE, e)}
+            sharedTransitionTag="title"
+            text={titleText}
+            translateX={lerp(0, 70, e)}
+            translateY={lerp(0, titleShift, e)}
+            verticalAlignment="top"
+            width={headlineWidth} />
+        <label
+            color={isEInk ? 'black' : colorOnSurfaceVariant}
+            fontSize={16 * $fontScale}
+            horizontalAlignment="left"
+            isUserInteractionEnabled={false}
+            lineBreak="end"
+            marginLeft={24}
+            marginTop={chapterTop}
+            maxLines={1}
+            originX={0}
+            originY={0}
+            scaleX={lerp(1, CHAPTER_SMALL_SCALE, e)}
+            scaleY={lerp(1, CHAPTER_SMALL_SCALE, e)}
+            text={chapterLine}
+            translateX={lerp(0, 70, e)}
+            translateY={lerp(0, chapterShift, e)}
+            verticalAlignment="top"
+            visibility={chapterLine ? 'visible' : 'collapse'}
+            width={chapterWidth} />
+        <label
+            color={isEInk ? 'black' : colorOnSurfaceVariant}
+            fontSize={16 * $fontScale}
+            horizontalAlignment="left"
+            html={packDescription(pack, story)}
+            isUserInteractionEnabled={e < 0.5}
+            lineBreak="end"
+            linkColor={colorPrimary}
+            marginLeft={24}
+            marginTop={chapterTop}
+            maxLines={2}
+            originX={0}
+            originY={0}
+            scaleX={lerp(1, CHAPTER_SMALL_SCALE, e)}
+            scaleY={lerp(1, CHAPTER_SMALL_SCALE, e)}
+            translateX={lerp(0, 70, e)}
+            translateY={lerp(0, chapterShift, e)}
+            verticalAlignment="top"
+            visibility={chapterLine ? 'collapse' : 'visible'}
+            width={chapterWidth}
+            on:linkTap={onLinkTap}
+            on:tap={onDescriptionTap} />
+
+        <!-- dock: the controls of the words page sit on a glass capsule -->
+        <PlayerSurface
+            borderRadius={isEInk ? 0 : 48}
+            elevated={false}
+            height={DOCK_HEIGHT}
+            margin={`0 12 ${dockBottom} 12`}
+            opacity={ew}
+            verticalAlignment="bottom"
+            visibility={ew > 0 ? 'visible' : 'collapse'} />
+
+        <!-- seek, times and transport are shared by the two pages: they slide down into the dock -->
+        <gridlayout height={32} margin={`0 28 ${base + 246} 28`} translateY={lerp(0, 152, e)} verticalAlignment="bottom" on:touch={onSeekTouch}>
+            <progress
+                borderRadius={isEInk ? 0 : 4}
+                color={isEInk ? 'black' : colorPrimary}
+                height={isEInk ? 16 : 8}
+                isUserInteractionEnabled={false}
+                maxValue={100}
+                padding={0}
+                progressBackgroundColor={isEInk ? 'lightgray' : isGlass ? colorOutlineVariant : colorSecondaryContainer}
+                value={dragProgress ?? progress}
+                verticalAlignment="center"
+                wavy={state === 'playing' && isCookie} />
+        </gridlayout>
+        <canvaslabel
+            class="mono"
+            color={isEInk ? 'black' : colorOnSurfaceVariant}
+            fontSize={14 * $fontScale}
+            height={18 * $fontScale}
+            margin={`0 32 ${base + 228} 32`}
+            translateY={lerp(0, 152, e)}
+            verticalAlignment="bottom">
+            <cspan text={formatDuration(currentTime, 'mm:ss')} verticalAlignment="bottom" />
+            <cspan text={playingInfo ? '-' + formatDuration(Math.max(playingInfo.duration - currentTime, 0), 'mm:ss') : ''} textAlignment="right" verticalAlignment="bottom" />
+        </canvaslabel>
+        <!-- a layout with a transform that ends on an edge of the screen is stretched to that edge by the safe area overflow: it is not -->
+        <gridlayout
+            columns="auto,auto,auto"
+            height={104}
+            horizontalAlignment="center"
+            iosOverflowSafeArea={false}
+            margin={`0 0 ${base + 110} 0`}
+            scaleX={lerp(1, TRANSPORT_SMALL_SCALE, e)}
+            scaleY={lerp(1, TRANSPORT_SMALL_SCALE, e)}
+            translateX={lerp(0, 106 - screenWidthDips / 2, e)}
+            translateY={lerp(0, 124, e)}
+            verticalAlignment="bottom">
+            <mdbutton
+                class="playerSideButton"
+                accessibilityLabel={story ? lc('previous') : lc('home')}
+                col={0}
+                fontSize={32}
+                height={76}
+                isEnabled={!story || playingInfo?.canPrev}
+                margin="0 12 0 12"
+                text={story ? 'lucide-skip-back' : 'lucide-house'}
+                variant={isGlass ? 'glass' : 'text'}
+                verticalAlignment="center"
+                visibility={playingInfo?.canHome || story?.pack?.isEpisodic ? 'visible' : 'hidden'}
+                on:tap={onHomeButton} />
+            <CookieButton
+                col={1}
+                accessibilityLabel={state === 'playing' ? lc('pause') : lc('play')}
+                fontSize={48}
+                icon={state === 'playing' ? 'lucide-pause' : pack && showReplay ? 'lucide-rotate-ccw' : 'lucide-play'}
+                size={104}
+                on:tap={togglePlayState} />
+            <mdbutton
+                id="ok"
+                col={2}
+                class="playerSideButton"
+                accessibilityLabel={story ? lc('next') : lc('ok')}
+                fontSize={32}
+                height={76}
+                isEnabled={!story || playingInfo?.canNext}
+                margin="0 12 0 12"
+                text={story ? 'lucide-skip-forward' : 'lucide-check'}
+                variant={isGlass ? 'glass' : 'text'}
+                verticalAlignment="center"
+                visibility={story ? (playingInfo?.canNext || story.pack?.isEpisodic ? 'visible' : 'hidden') : playingInfo?.canOk ? 'visible' : 'hidden'}
+                on:tap={onOkButton} />
+        </gridlayout>
+
+        <!-- Chapters and Queue: labelled pills on the cover page, icon buttons next to the transport on the words page -->
+        <gridlayout height={60} iosOverflowSafeArea={false} isPassThroughParentEnabled={true} margin={`0 16 ${base + 34} 16`} translateY={lerp(0, 20, e)} verticalAlignment="bottom">
+            <FooterChip
+                {e}
+                horizontalAlignment="left"
+                icon="lucide-list"
+                label={lc('chapters')}
+                {pillWidth}
+                translateX={lerp(0, screenWidthDips - 152, e)}
+                on:tap={() => showChaptersQueue('chapters')} />
+            <FooterChip
+                accessibilityLabel={lc('queue_plays_next', queueCount)}
+                count={queueCount}
+                {e}
+                horizontalAlignment="right"
+                icon="lucide-list-plus"
+                label={lc('queue')}
+                {pillWidth}
+                translateX={lerp(0, -16, e)}
+                on:tap={() => showChaptersQueue('queue')} />
+        </gridlayout>
+
+        <!-- header -->
+        <gridlayout columns="auto,*,auto" height={48} iosOverflowSafeArea={false} margin={`${$windowInset.top} 16 0 16`} verticalAlignment="top">
+            <RoundButton accessibilityLabel={lc('close')} icon="lucide-chevron-down" on:tap={close} />
+            <SegmentedSwitch col={1} onChange={(id) => showPage(id === 'read')} options={pageOptions} position={e} selected={showLyrics ? 'read' : 'cover'} visibility={story ? 'visible' : 'hidden'} />
+            <RoundButton accessibilityLabel={lc('text_size')} col={2} opacity={ew} text="Aa" visibility={story && textSizeButtonVisible(e) ? 'visible' : 'hidden'} on:tap={cycleLyricsTextSize} />
         </gridlayout>
     </gridlayout>
 </page>

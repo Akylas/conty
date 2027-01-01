@@ -338,7 +338,11 @@ export function updateThemeColors(theme: string, colorTheme: ColorThemes = Appli
             currentColors.colorBackground = '#000000';
         }
 
-        if (theme === 'dark') {
+        if (colorTheme === 'eink') {
+            // e-ink renders only black and white: no derived gray container, it ghosts
+            currentColors.colorSurfaceContainerHigh = currentColors.colorSurfaceContainer;
+            currentColors.colorSurfaceContainerHighest = currentColors.colorSurfaceContainer;
+        } else if (theme === 'dark') {
             currentColors.colorSurfaceContainerHigh = new Color(currentColors.colorSurfaceContainer).lighten(10).hex;
             currentColors.colorSurfaceContainerHighest = new Color(currentColors.colorSurfaceContainer).lighten(20).hex;
         } else {
