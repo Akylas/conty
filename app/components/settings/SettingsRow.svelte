@@ -1,7 +1,7 @@
 <script lang="ts">
     import CookieIcon from '~/components/common/CookieIcon.svelte';
     import { isEInk } from '~/helpers/theme';
-    import { createFormattedString, createTitleCaption } from '~/utils/formattedString';
+    import { createTitleCaption } from '~/utils/formattedString';
     import { colors, fontScale } from '~/variables';
 
     /** a lucide glyph, in a cookie on Android and a circle elsewhere */
@@ -27,18 +27,22 @@
         titleColor: isEInk ? 'black' : colorOnBackground,
         titleSize: titleSize * $fontScale
     });
-    // the value and the chevron are one label
-    $: trailingText = createFormattedString([
-        ...(value ? [{ color: isEInk ? 'black' : colorOnSurfaceVariant, fontSize: 17 * $fontScale, fontWeight: '600', text: value }] : []),
-        ...(chevron ? [{ color: isEInk ? 'black' : colorOutline, fontFamily: 'lucide', fontSize: 24, text: (value ? ' ' : '') + 'lucide-chevron-right' }] : [])
-    ]);
 </script>
 
 <gridlayout columns="auto,*,auto" minHeight={72 * $fontScale} padding="10 16 10 12" rippleColor={colorOnBackground} {...$$restProps} on:tap>
     <CookieIcon margin="0 14 0 0" text={icon} verticalAlignment="center" visibility={icon ? 'visible' : 'collapse'} />
-    <label col={1} {formattedText} marginLeft={icon ? 0 : 6} textWrap={true} verticalAlignment="center" />
+    <label col={1} {formattedText} marginLeft={icon ? 0 : 6} textWrap={true} verticalAlignment="center" verticalTextAlignment="middle" />
     <stacklayout col={2} marginLeft={12} orientation="horizontal" verticalAlignment="center">
-        <label formattedText={trailingText} verticalAlignment="center" visibility={value || chevron ? 'visible' : 'collapse'} />
+        <!-- one label each: mixed spans of an icon font do not center -->
+        <label
+            color={isEInk ? 'black' : colorOnSurfaceVariant}
+            fontSize={17 * $fontScale}
+            fontWeight="600"
+            marginRight={chevron ? 4 : 0}
+            text={value || ''}
+            verticalAlignment="center"
+            visibility={value ? 'visible' : 'collapse'} />
+        <label class="lucide" color={isEInk ? 'black' : colorOutline} fontSize={24} text="lucide-chevron-right" verticalAlignment="center" visibility={chevron ? 'visible' : 'collapse'} />
         <slot />
     </stacklayout>
 </gridlayout>

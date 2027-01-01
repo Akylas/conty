@@ -10,7 +10,7 @@
 </script>
 
 <!-- Android gets a Material 3 tonal surface, e-ink a flat bordered one -->
-<gridlayout
+<liquidglass
     backgroundColor={isGlass || !tonal ? null : isEInk ? 'white' : colorSurfaceContainerHigh}
     borderColor={isEInk ? 'black' : colorOutlineVariant}
     {borderRadius}
@@ -20,4 +20,4 @@
     {...$$restProps}
     on:tap>
     <slot />
-</gridlayout>
+</liquidglass>

@@ -68,6 +68,8 @@ try {
     registerElement('frame', () => new FrameElement());
     registerElement('page', () => new PageElement());
     registerNativeViewElement('gridlayout', () => require('@nativescript/core').GridLayout);
+    // iOS: a UIVisualEffectView, the Liquid Glass with the touch animation of the system (a plain grid on Android)
+    registerNativeViewElement('liquidglass', () => require('@nativescript/core').LiquidGlass);
     registerNativeViewElement('scrollview', () => NestedScrollView);
     registerNativeViewElement('stacklayout', () => require('@nativescript/core').StackLayout);
     registerNativeViewElement('wraplayout', () => require('@nativescript/core').WrapLayout);

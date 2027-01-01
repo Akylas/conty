@@ -36,23 +36,40 @@
 </script>
 
 <!-- the holder is not rounded: the badge sits on the corner of the button and a rounded button would clip it -->
-<gridlayout verticalAlignment="bottom" {width} {...$$restProps}>
-    <label
-        {accessibilityLabel}
-        accessibilityRole={AccessibilityRole.Button}
-        accessible={true}
-        backgroundColor={isGlass ? null : isEInk ? 'white' : colorPrimaryContainer}
-        borderColor="black"
-        borderRadius={30}
-        borderWidth={isEInk ? 2 : 0}
-        {color}
-        {formattedText}
-        {height}
-        ios:iosGlassEffect={isGlass ? { variant: 'regular', interactive: true } : null}
-        rippleColor={color}
-        textAlignment="center"
-        verticalAlignment="bottom"
-        verticalTextAlignment="middle"
-        on:tap />
+<gridlayout iosOverflowSafeArea={false} verticalAlignment="bottom" {width} {...$$restProps}>
+    <!-- iOS: Liquid Glass (the touch animation of the system) around the icon, the title and the count, one label each: mixed spans of an icon font do not center -->
+    {#if isGlass}
+        <liquidglass {accessibilityLabel} borderRadius={30} {height} ios:iosGlassEffect={{ variant: 'regular', interactive: true }} verticalAlignment="bottom" on:tap>
+            <stacklayout horizontalAlignment="center" isUserInteractionEnabled={false} orientation="horizontal" verticalAlignment="center">
+                <label class="lucide" {color} fontSize={24} text={icon} verticalAlignment="center" />
+                <label {color} fontSize={18 * $fontScale} fontWeight="bold" marginLeft={8} text={label} verticalAlignment="center" visibility={showLabel ? 'visible' : 'collapse'} />
+                <label
+                    color={isEInk ? 'black' : colorPrimary}
+                    fontSize={18 * $fontScale}
+                    fontWeight="bold"
+                    marginLeft={8}
+                    text={count}
+                    verticalAlignment="center"
+                    visibility={showLabel && count > 0 ? 'visible' : 'collapse'} />
+            </stacklayout>
+        </liquidglass>
+    {:else}
+        <label
+            {accessibilityLabel}
+            accessibilityRole={AccessibilityRole.Button}
+            accessible={true}
+            backgroundColor={isEInk ? 'white' : colorPrimaryContainer}
+            borderColor="black"
+            borderRadius={30}
+            borderWidth={isEInk ? 2 : 0}
+            {color}
+            {formattedText}
+            {height}
+            rippleColor={color}
+            textAlignment="center"
+            verticalAlignment="bottom"
+            verticalTextAlignment="middle"
+            on:tap />
+    {/if}
     <CountPill badge={true} {count} horizontalAlignment="right" verticalAlignment="top" visibility={!showLabel && count > 0 ? 'visible' : 'collapse'} />
 </gridlayout>

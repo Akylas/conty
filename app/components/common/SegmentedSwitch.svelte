@@ -60,7 +60,7 @@
     }
 </script>
 
-<gridlayout
+<liquidglass
     backgroundColor={isGlass ? null : isEInk ? 'white' : colorSurfaceContainerHigh}
     borderColor={isEInk ? 'black' : colorOutlineVariant}
     borderRadius={height / 2}
@@ -94,4 +94,4 @@
                 on:tap={() => select(option)} />
         {/each}
     </gridlayout>
-</gridlayout>
+</liquidglass>

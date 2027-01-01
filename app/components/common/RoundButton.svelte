@@ -17,24 +17,40 @@
     $: color = isEInk ? 'black' : tonal ? colorOnPrimaryContainer : colorOnBackground;
 </script>
 
-<label
-    class={icon ? 'lucide' : ''}
-    {accessibilityLabel}
-    accessibilityRole={AccessibilityRole.Button}
-    accessible={true}
-    backgroundColor={isGlass ? null : isEInk ? 'white' : tonal ? colorPrimaryContainer : colorSurfaceContainerHigh}
-    borderColor="black"
-    borderRadius={size / 2}
-    borderWidth={isEInk ? 2 : 0}
-    {color}
-    fontSize={icon ? 26 : 20 * $fontScale}
-    fontWeight={icon ? 'normal' : '800'}
-    height={size}
-    ios:iosGlassEffect={isGlass ? { variant: 'regular', interactive: true } : null}
-    rippleColor={color}
-    text={icon || text}
-    textAlignment="center"
-    verticalTextAlignment="middle"
-    width={size}
-    {...$$restProps}
-    on:tap />
+<!-- iOS: a native button with the Liquid Glass configuration (the touch animation of the system) -->
+{#if isGlass}
+    <mdbutton
+        class={icon ? 'lucide' : ''}
+        {accessibilityLabel}
+        {color}
+        fontSize={icon ? 26 : 20 * $fontScale}
+        fontWeight={icon ? 'normal' : '800'}
+        height={size}
+        padding={0}
+        text={icon || text}
+        variant="glass"
+        width={size}
+        {...$$restProps}
+        on:tap />
+{:else}
+    <label
+        class={icon ? 'lucide' : ''}
+        {accessibilityLabel}
+        accessibilityRole={AccessibilityRole.Button}
+        accessible={true}
+        backgroundColor={isEInk ? 'white' : tonal ? colorPrimaryContainer : colorSurfaceContainerHigh}
+        borderColor="black"
+        borderRadius={size / 2}
+        borderWidth={isEInk ? 2 : 0}
+        {color}
+        fontSize={icon ? 26 : 20 * $fontScale}
+        fontWeight={icon ? 'normal' : '800'}
+        height={size}
+        rippleColor={color}
+        text={icon || text}
+        textAlignment="center"
+        verticalTextAlignment="middle"
+        width={size}
+        {...$$restProps}
+        on:tap />
+{/if}

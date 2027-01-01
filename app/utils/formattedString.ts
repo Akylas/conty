@@ -13,7 +13,8 @@ export interface SpanOptions {
 /** the spans of a rich text: one label draws an icon, a title and a caption instead of one label each */
 export function createFormattedString(spans: SpanOptions[]) {
     const formattedString = new FormattedString();
-    spans.forEach((options) => formattedString.spans.push(Object.assign(new Span(), options)));
+    // iOS reads the `verticalAlignment` of a span, Android its `verticalTextAlignment`
+    spans.forEach((options) => formattedString.spans.push(Object.assign(new Span(), options.verticalTextAlignment ? { verticalAlignment: options.verticalTextAlignment } : {}, options)));
     return formattedString;
 }
 
