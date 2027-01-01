@@ -14,6 +14,6 @@
 </script>
 
 <!-- iOS: the cover, blurred, under a tint. Android: a wash from the cover. e-ink: nothing -->
-<image {colorMatrix} opacity={0.9} src={isGlass ? image : null} stretch="aspectFill" visibility={isGlass ? 'visible' : 'collapse'} />
-<gridlayout backgroundColor={tint} ios:iosBlurEffect="system-ultra-thin-material" visibility={isGlass ? 'visible' : 'collapse'} />
+<image blurRadius={40} {colorMatrix} iosOverflowSafeArea={true} opacity={0.9} src={isGlass ? image : null} stretch="aspectFill" visibility={isGlass ? 'visible' : 'collapse'} />
+<gridlayout backgroundColor={tint} ios:iosBlurEffect="system-thin-material" visibility={isGlass ? 'visible' : 'collapse'} />
 <gridlayout backgroundImage={isCookie ? washImage : null} visibility={isCookie ? 'visible' : 'collapse'} />

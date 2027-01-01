@@ -46,7 +46,7 @@
     $: load(packId, audio);
     $: segments = status?.segments || [];
     // an observable array: the lines of a transcription still running are appended, the list is not reloaded (it would jump back to its first line)
-    const lines = new ObservableArray<Line>();
+    let lines = new ObservableArray<Line>();
     $: syncLines(segments);
     $: focusIndex = findFocusIndex(segments, time);
     // also when the lines change: new lines start unfocused
@@ -100,7 +100,10 @@
         // the lines already there are the beginning of the new ones: only the end is added
         const sameBeginning =
             lines.length > 0 && items.length >= lines.length && lines.getItem(0).startMs === items[0].startMs && lines.getItem(lines.length - 1).startMs === items[lines.length - 1].startMs;
-        if (sameBeginning) {
+        if (lines.length === 0) {
+            // the first lines: the list is collapsed and has no layout yet, inserting items in it breaks the native batch updates (and the app stops updating its views)
+            lines = new ObservableArray(items.map(toLine));
+        } else if (sameBeginning) {
             lines.push(...items.slice(lines.length).map(toLine));
         } else {
             lines.splice(0, lines.length, ...items.map(toLine));

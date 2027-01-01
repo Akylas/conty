@@ -30,7 +30,7 @@
     import { onSetup, onUnsetup } from '~/services/BgService.common';
     import { showError } from '@shared/utils/showError';
     import { closeModal } from '@shared/utils/svelte/ui';
-    import { openLink, playStory, showSnackMessage } from '~/utils/ui';
+    import { openLink, playStory } from '~/utils/ui';
     import { colors, coverSharedTransitionTag, fontScale, isLandscape, screenWidthDips, windowInset } from '~/variables';
     import { animateValue } from '~/utils/animate';
     import { COVER_THUMB_SIZE, DOCK_HEIGHT, dockProgress, getCoverSize, lerp, textSizeButtonVisible } from '~/utils/playerLayout';
@@ -210,6 +210,9 @@
     $: dockTop = dockBottom + DOCK_HEIGHT;
     $: pillWidth = (screenWidthDips - $windowInset.left - $windowInset.right - 44) / 2;
     $: ew = dockProgress(e);
+    // the title and the chapter are scaled down and moved to the header: their width follows, to use all the room left
+    $: headlineWidth = (screenWidthDips - $windowInset.left - $windowInset.right - 24 - 24 - lerp(0, 70, e)) / lerp(1, TITLE_SMALL_SCALE, e);
+    $: chapterWidth = (screenWidthDips - $windowInset.left - $windowInset.right - 24 - 24 - lerp(0, 70, e)) / lerp(1, CHAPTER_SMALL_SCALE, e);
     const pageOptions = [
         { id: 'cover', label: lc('cover'), icon: 'lucide-image' },
         { id: 'read', label: lc('read'), icon: 'lucide-book-open' }
@@ -468,7 +471,8 @@
             return;
         }
         if (read && !ApplicationSettings.getBoolean(SETTINGS_TRANSCRIPTION, DEFAULT_TRANSCRIPTION)) {
-            showSnackMessage({ text: lc('lyrics_disabled') });
+            // the snack message lives under the modal
+            alert({ message: lc('lyrics_disabled'), okButtonText: lc('ok') });
             return;
         }
         setPage(read);
@@ -618,7 +622,7 @@
         {/if}
 
         <!-- cover page: the pager of a pack, or the cover of a story that shrinks to the header -->
-        <gridlayout height={coverSize} marginTop={coverTop} verticalAlignment="top" on:layoutChanged={onPagerHolderLayoutChanged}>
+        <gridlayout height={coverSize} isUserInteractionEnabled={e < 0.5} marginTop={coverTop} verticalAlignment="top" on:layoutChanged={onPagerHolderLayoutChanged}>
             <pager
                 bind:this={pager}
                 disableAnimation={isEInk}
@@ -680,9 +684,10 @@
             fontSize={30 * $fontScale}
             fontWeight="800"
             height={titleHeight}
+            horizontalAlignment="left"
+            isUserInteractionEnabled={false}
             lineBreak="end"
             marginLeft={24}
-            marginRight={24}
             marginTop={titleTop}
             maxLines={1}
             originX={0}
@@ -693,13 +698,15 @@
             text={titleText}
             translateX={lerp(0, 70, e)}
             translateY={lerp(0, titleShift, e)}
-            verticalAlignment="top" />
+            verticalAlignment="top"
+            width={headlineWidth} />
         <label
             color={isEInk ? 'black' : colorOnSurfaceVariant}
             fontSize={16 * $fontScale}
+            horizontalAlignment="left"
+            isUserInteractionEnabled={false}
             lineBreak="end"
             marginLeft={24}
-            marginRight={24}
             marginTop={chapterTop}
             maxLines={1}
             originX={0}
@@ -710,15 +717,17 @@
             translateX={lerp(0, 70, e)}
             translateY={lerp(0, chapterShift, e)}
             verticalAlignment="top"
-            visibility={chapterLine ? 'visible' : 'collapse'} />
+            visibility={chapterLine ? 'visible' : 'collapse'}
+            width={chapterWidth} />
         <label
             color={isEInk ? 'black' : colorOnSurfaceVariant}
             fontSize={16 * $fontScale}
+            horizontalAlignment="left"
             html={packDescription(pack, story)}
+            isUserInteractionEnabled={e < 0.5}
             lineBreak="end"
             linkColor={colorPrimary}
             marginLeft={24}
-            marginRight={24}
             marginTop={chapterTop}
             maxLines={2}
             originX={0}
@@ -729,6 +738,7 @@
             translateY={lerp(0, chapterShift, e)}
             verticalAlignment="top"
             visibility={chapterLine ? 'collapse' : 'visible'}
+            width={chapterWidth}
             on:linkTap={onLinkTap}
             on:tap={onDescriptionTap} />
 
@@ -767,11 +777,13 @@
             <cspan text={formatDuration(currentTime, 'mm:ss')} verticalAlignment="bottom" />
             <cspan text={playingInfo ? '-' + formatDuration(Math.max(playingInfo.duration - currentTime, 0), 'mm:ss') : ''} textAlignment="right" verticalAlignment="bottom" />
         </canvaslabel>
-        <stacklayout
+        <!-- a layout with a transform that ends on an edge of the screen is stretched to that edge by the safe area overflow: it is not -->
+        <gridlayout
+            columns="auto,auto,auto"
             height={104}
             horizontalAlignment="center"
+            iosOverflowSafeArea={false}
             margin={`0 0 ${base + 110} 0`}
-            orientation="horizontal"
             scaleX={lerp(1, TRANSPORT_SMALL_SCALE, e)}
             scaleY={lerp(1, TRANSPORT_SMALL_SCALE, e)}
             translateX={lerp(0, 106 - screenWidthDips / 2, e)}
@@ -780,6 +792,7 @@
             <mdbutton
                 class="playerSideButton"
                 accessibilityLabel={story ? lc('previous') : lc('home')}
+                col={0}
                 fontSize={32}
                 height={76}
                 isEnabled={!story || playingInfo?.canPrev}
@@ -790,6 +803,7 @@
                 visibility={playingInfo?.canHome || story?.pack?.isEpisodic ? 'visible' : 'hidden'}
                 on:tap={onHomeButton} />
             <CookieButton
+                col={1}
                 accessibilityLabel={state === 'playing' ? lc('pause') : lc('play')}
                 fontSize={48}
                 icon={state === 'playing' ? 'lucide-pause' : pack && showReplay ? 'lucide-rotate-ccw' : 'lucide-play'}
@@ -797,6 +811,7 @@
                 on:tap={togglePlayState} />
             <mdbutton
                 id="ok"
+                col={2}
                 class="playerSideButton"
                 accessibilityLabel={story ? lc('next') : lc('ok')}
                 fontSize={32}
@@ -808,10 +823,10 @@
                 verticalAlignment="center"
                 visibility={story ? (playingInfo?.canNext || story.pack?.isEpisodic ? 'visible' : 'hidden') : playingInfo?.canOk ? 'visible' : 'hidden'}
                 on:tap={onOkButton} />
-        </stacklayout>
+        </gridlayout>
 
         <!-- Chapters and Queue: labelled pills on the cover page, icon buttons next to the transport on the words page -->
-        <gridlayout height={60} margin={`0 16 ${base + 34} 16`} translateY={lerp(0, 20, e)} verticalAlignment="bottom">
+        <gridlayout height={60} iosOverflowSafeArea={false} isPassThroughParentEnabled={true} margin={`0 16 ${base + 34} 16`} translateY={lerp(0, 20, e)} verticalAlignment="bottom">
             <FooterChip
                 {e}
                 horizontalAlignment="left"
@@ -833,7 +848,7 @@
         </gridlayout>
 
         <!-- header -->
-        <gridlayout columns="auto,*,auto" height={48} margin={`${$windowInset.top} 16 0 16`} verticalAlignment="top">
+        <gridlayout columns="auto,*,auto" height={48} iosOverflowSafeArea={false} margin={`${$windowInset.top} 16 0 16`} verticalAlignment="top">
             <RoundButton accessibilityLabel={lc('close')} icon="lucide-chevron-down" on:tap={close} />
             <SegmentedSwitch col={1} onChange={(id) => showPage(id === 'read')} options={pageOptions} position={e} selected={showLyrics ? 'read' : 'cover'} visibility={story ? 'visible' : 'hidden'} />
             <RoundButton accessibilityLabel={lc('text_size')} col={2} opacity={ew} text="Aa" visibility={story && textSizeButtonVisible(e) ? 'visible' : 'hidden'} on:tap={cycleLyricsTextSize} />
