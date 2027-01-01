@@ -1,5 +1,5 @@
 import { MenuItem, setMenuColors, showMenu } from '@nativescript-community/ui-menu';
-import { Color, View } from '@nativescript/core';
+import { ActionItem, Color, View } from '@nativescript/core';
 import { get } from 'svelte/store';
 import { createFormattedString } from '~/utils/formattedString';
 import { colors } from '~/variables';
@@ -9,21 +9,28 @@ export function lucideIcon(glyph: string, color?: string) {
     return createFormattedString([{ color: color ? new Color(color) : undefined, fontFamily: 'lucide', fontSize: 22, text: glyph }]);
 }
 
-// the app theme can differ from the Material theme of the activity: the menu takes the colors of the app
-colors.subscribe((theme) => {
-    setMenuColors({
-        accent: theme.colorPrimary,
-        error: theme.colorError,
-        onAccent: theme.colorOnPrimary,
-        onSelected: theme.colorOnPrimaryContainer,
-        onSurface: theme.colorOnBackground,
-        onSurfaceVariant: theme.colorOnSurfaceVariant,
-        outline: theme.colorOutline,
-        row: theme.colorSurfaceContainerHigh,
-        selected: theme.colorPrimaryContainer,
-        surface: theme.colorSurfaceContainer
+// the app theme can differ from the Material theme of the activity: the menu takes the colors of the app (Android only, iOS uses the system menu)
+if (__ANDROID__) {
+    colors.subscribe((theme) => {
+        setMenuColors({
+            accent: theme.colorPrimary,
+            error: theme.colorError,
+            onAccent: theme.colorOnPrimary,
+            onSelected: theme.colorOnPrimaryContainer,
+            onSurface: theme.colorOnBackground,
+            onSurfaceVariant: theme.colorOnSurfaceVariant,
+            outline: theme.colorOutline,
+            row: theme.colorSurfaceContainerHigh,
+            selected: theme.colorPrimaryContainer,
+            surface: theme.colorSurfaceContainer
+        });
     });
-});
+}
+
+/** the view a menu opens under, for the tap of a view or of an app bar item (which is not a view: the bar) */
+export function getMenuAnchor(target: View | ActionItem): View {
+    return target instanceof View ? target : target.actionBar;
+}
 
 export interface ChoiceItem {
     id: string;

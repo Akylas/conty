@@ -8,7 +8,7 @@
     import { showError } from '@shared/utils/showError';
     import { goBack } from '@shared/utils/svelte/ui';
     import PillButton from '~/components/common/PillButton.svelte';
-    import ScreenHeader from '~/components/common/ScreenHeader.svelte';
+    import ScreenBar from '~/components/common/ScreenBar.svelte';
     import { lang, lc } from '~/helpers/locale';
     import { isEInk } from '~/helpers/theme';
     import { createTitleCaption } from '~/utils/formattedString';
@@ -143,9 +143,10 @@
     }
 </script>
 
-<page actionBarHidden={true} on:navigatedTo={onNavigatedTo}>
+<appPage on:navigatedTo={onNavigatedTo}>
+    <ScreenBar onBack={() => goBack()} scrollTargetId="podcastSearchList" subtitle={lc('find_shows_for_your_child')} title={lc('podcasts')} />
     <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,*">
-        <collectionView items={results} row={1} rowHeight={104 * $fontScale} android:paddingBottom={$windowInset.bottom}>
+        <collectionView id="podcastSearchList" items={results} row={1} rowHeight={104 * $fontScale} android:paddingBottom={$windowInset.bottom}>
             <Template let:item>
                 <gridlayout
                     backgroundColor={isEInk ? 'white' : colorSurfaceContainer}
@@ -181,9 +182,8 @@
         {:else if searched && shown === 0}
             <label color={colorOnSurfaceVariant} fontSize={22} fontWeight="600" horizontalAlignment="center" row={1} text={lc('no_results')} verticalAlignment="center" />
         {/if}
-        <!-- header: back, the title and the subtitle, the search field, the languages and the count of the shows found -->
-        <stacklayout marginTop={$windowInset.top}>
-            <ScreenHeader onBack={() => goBack()} subtitle={lc('find_shows_for_your_child')} title={lc('podcasts')} />
+        <!-- the search field, the languages and the count of the shows found, under the bar -->
+        <stacklayout>
             <gridlayout
                 backgroundColor={isEInk ? 'white' : colorSurfaceContainerHigh}
                 borderColor="black"
@@ -243,4 +243,4 @@
                 visibility={searched && shown ? 'visible' : 'collapse'} />
         </stacklayout>
     </gridlayout>
-</page>
+</appPage>

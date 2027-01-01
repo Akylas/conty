@@ -3,13 +3,15 @@
     import { CollectionView } from '@nativescript-community/ui-collectionview';
     import { createNativeAttributedString } from '@nativescript-community/ui-label';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+    import type { AppBarSearchEventData } from '@nativescript-community/ui-appbar';
     import { ApplicationSettings, File, NavigatedData, ObservableArray, Page, Utils } from '@nativescript/core';
+    import { debounce } from '@nativescript/core/utils';
     import { showError } from '@shared/utils/showError';
     import { closeModal, fade } from '@shared/utils/svelte/ui';
     import { onDestroy, onMount } from 'svelte';
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import CActionBar from '@shared/components/CActionBar.svelte';
+    import ScreenBar from '~/components/common/ScreenBar.svelte';
     import PillButton from '~/components/common/PillButton.svelte';
     import { syncObservableArray } from '~/utils/observableArray';
     import SelectedIndicator from '~/components/common/SelectedIndicator.svelte';
@@ -23,7 +25,6 @@
     import { RMUH_URL, SETTINGS_REMOTE_SOURCES } from '~/utils/constants';
     import { showSettings } from '~/utils/ui';
     import { actionBarButtonHeight, colors, fontScale, windowInset } from '~/variables';
-    import ActionBarSearch from '@shared/components/ActionBarSearch.svelte';
     import { openUrl } from '@akylas/nativescript/utils';
     import { confirm } from '@nativescript-community/ui-dialogs';
     import { AWebView } from '@nativescript-community/ui-webview';
@@ -58,13 +59,12 @@
     let packs: ObservableArray<Item> = null;
     let filteredPacks: ObservableArray<Item> = null;
     let nbPacks: number = 0;
-    let showSearch = false;
     let lastRefreshFilter = null;
     let showNoPack = false;
     let page: NativeViewElementNode<Page>;
     let collectionView: NativeViewElementNode<CollectionView>;
     let webView: NativeViewElementNode<AWebView>;
-    let search: ActionBarSearch;
+    let screenBar: ScreenBar;
     let loading = false;
     // the chips: the sources, then the button to add one (no source)
     const sourceChips = new ObservableArray<RemoteContentProvider | null>();
@@ -267,12 +267,12 @@
         }
     }
     function onGoBack() {
-        if (showSearch) {
-            search.hideSearch();
-        } else {
+        if (!screenBar?.closeSearch()) {
             closeModal();
         }
     }
+    // the native search of the bar: the list is filtered once the typing stops
+    const onSearchChange = debounce((event: AppBarSearchEventData) => refresh(false, event.text?.length >= 2 ? event.text : null), 500);
 
     function callJSFunction<T>(method: string, ...args) {
         // DEV_LOG && console.log('callJSFunction', method, `${method}(${args ? args.map((s) => (typeof s === 'string' ? `"${s}"` : s)).join(',') : ''})`);
@@ -362,7 +362,21 @@
 </script>
 
 <frame id="download">
-    <page bind:this={page} id="remoteList" actionBarHidden={true} on:navigatedTo={onNavigatedTo} on:navigatingFrom={() => search.unfocusSearch()}>
+    <appPage bind:this={page} id="remoteList" on:navigatedTo={onNavigatedTo} on:navigatingFrom={() => Utils.dismissSoftInput()}>
+        <ScreenBar
+            modal={true}
+            bind:this={screenBar}
+            backIcon="lucide-x"
+            backLabel={lc('close')}
+            onBack={onGoBack}
+            large={!useWebView}
+            scrollTargetId={useWebView ? undefined : 'remotePacksList'}
+            searchable={!useWebView}
+            title={lc('download_stories')}
+            on:searchCancel={() => refresh(false, null)}
+            on:searchChange={onSearchChange}>
+            <appBarItem class="screenBarIcon" icon="font://lucide-settings" text={lc('add_source')} on:tap={addSource} />
+        </ScreenBar>
         <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,auto,*,auto">
             <gridlayout row={1} rows="56,auto" visibility={currentRemoteSource ? 'visible' : 'collapse'}>
                 <collectionView
@@ -422,6 +436,7 @@
                 on:shouldOverrideUrlLoading={onShouldOverrideUrlLoading} />
             <collectionView
                 bind:this={collectionView}
+                id="remotePacksList"
                 iosOverflowSafeArea={true}
                 items={filteredPacks}
                 row={2}
@@ -465,13 +480,6 @@
                     <mdbutton text={lc('add_source')} visibility={!currentRemoteSource ? 'visible' : 'collapse'} on:tap={addSource} />
                 </flexlayout>
             {/if}
-
-            <CActionBar modalWindow={true} {onGoBack} title={lc('download_stories')}>
-                <mdbutton class="actionBarButton lucide" text="lucide-search" variant="text" visibility={useWebView ? 'hidden' : 'visible'} on:tap={() => search.showSearch()} />
-                <mdbutton class="actionBarButton lucide" text="lucide-settings" variant="text" on:tap={addSource} />
-
-                <ActionBarSearch bind:this={search} slot="center" {refresh} bind:visible={showSearch} />
-            </CActionBar>
         </gridlayout>
-    </page>
+    </appPage>
 </frame>

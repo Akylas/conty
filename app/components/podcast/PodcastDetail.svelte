@@ -1,18 +1,18 @@
 <script context="module" lang="ts">
     import { CollectionView } from '@nativescript-community/ui-collectionview';
+    import type { AppBarSearchEventData } from '@nativescript-community/ui-appbar';
     import { confirm } from '@nativescript-community/ui-dialogs';
-    import { ObservableArray } from '@nativescript/core';
+    import { ObservableArray, Utils } from '@nativescript/core';
+    import { debounce } from '@nativescript/core/utils';
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import ActionBarSearch from '@shared/components/ActionBarSearch.svelte';
-    import CActionBar from '@shared/components/CActionBar.svelte';
     import { showError } from '@shared/utils/showError';
     import { goBack } from '@shared/utils/svelte/ui';
     import { openUrl } from '@akylas/nativescript/utils';
     import { filesize } from 'filesize';
     import { onDestroy, onMount } from 'svelte';
     import CookieIcon from '~/components/common/CookieIcon.svelte';
-    import RoundButton from '~/components/common/RoundButton.svelte';
+    import ScreenBar from '~/components/common/ScreenBar.svelte';
     import SelectedIndicator from '~/components/common/SelectedIndicator.svelte';
     import { isEInk } from '~/helpers/theme';
     import { l, lc } from '~/helpers/locale';
@@ -21,7 +21,7 @@
     import { createFormattedString, createTitleCaption } from '~/utils/formattedString';
     import { BACK_ICON } from '~/utils/icons';
     import { hideLoading, showLoading } from '~/utils/ui';
-    import { showActionMenu } from '~/utils/menu';
+    import { getMenuAnchor, showActionMenu } from '~/utils/menu';
     import { colors, fontScale, windowInset } from '~/variables';
 
     const CONFIRM_DOWNLOAD_THRESHOLD = 10;
@@ -73,8 +73,7 @@
     let podcast: PodcastWithCounts = null;
     let episodes: ObservableArray<Item> = null;
     let nbSelected = 0;
-    let showSearch = false;
-    let search: ActionBarSearch;
+    let screenBar: ScreenBar;
     let filter: string = null;
     let refreshing = false;
     let showFullDescription = false;
@@ -113,6 +112,8 @@
         filter = newFilter;
         safeLoad();
     }
+    // the native search of the bar: the episodes are filtered once the typing stops
+    const onSearchChange = debounce((event: AppBarSearchEventData) => onSearch(false, event.text?.length >= 2 ? event.text : null), 500);
 
     // the service only notifies once the database is up to date, so we can reload right away
     function onPodcastsChanged(event: PodcastsChangedEventData) {
@@ -260,7 +261,7 @@
                     { id: 'select_all', name: lc('select_all'), icon: 'lucide-list-checks' },
                     { id: 'open_link', name: lc('open_website'), icon: 'lucide-globe', visible: /^https?:\/\//i.test(podcast?.link ?? '') }
                 ].filter((option) => option.visible !== false),
-                anchor: event.object,
+                anchor: getMenuAnchor(event.object),
                 onClose: async (item) => {
                     try {
                         switch (item.id) {
@@ -293,7 +294,7 @@
                     { id: 'download', name: lc('download_selected'), icon: 'lucide-download' },
                     { id: 'remove', name: lc('delete_selected'), icon: 'lucide-trash-2', color: colorError, visible: getSelectedEpisodes().some((episode) => !!episode.file) }
                 ].filter((option) => option.visible !== false),
-                anchor: event.object,
+                anchor: getMenuAnchor(event.object),
                 onClose: async (item) => {
                     try {
                         switch (item.id) {
@@ -329,11 +330,9 @@
         }
     }
     function onGoBack() {
-        if (showSearch) {
-            search.hideSearch();
-        } else if (nbSelected > 0) {
+        if (nbSelected > 0) {
             unselectAll();
-        } else {
+        } else if (!screenBar?.closeSearch()) {
             goBack();
         }
     }
@@ -344,9 +343,26 @@
     }
 </script>
 
-<page actionBarHidden={true} on:navigatingFrom={() => search?.unfocusSearch()}>
+<appPage on:navigatingFrom={() => Utils.dismissSoftInput()}>
+    <ScreenBar
+        bind:this={screenBar}
+        backIcon={nbSelected > 0 ? 'lucide-x' : BACK_ICON}
+        large={false}
+        onBack={onGoBack}
+        scrollTargetId="episodesList"
+        searchable={nbSelected === 0}
+        title={nbSelected > 0 ? l('selected', nbSelected) : (podcast?.title ?? '')}
+        on:searchCancel={() => onSearch(false, null)}
+        on:searchChange={onSearchChange}>
+        {#if nbSelected > 0}
+            <appBarItem class="screenBarIcon" icon="font://lucide-ellipsis-vertical" text={lc('options')} on:tap={showSelectedOptions} />
+        {:else}
+            <appBarItem class="screenBarIcon" icon="font://lucide-refresh-cw" isEnabled={!refreshing} text={lc('refresh')} on:tap={refresh} />
+            <appBarItem class="screenBarIcon" icon="font://lucide-ellipsis-vertical" text={lc('options')} on:tap={showOptions} />
+        {/if}
+    </ScreenBar>
     <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,auto,*">
-        <stacklayout marginTop={$windowInset.top + 60} row={1} visibility={podcast ? 'visible' : 'collapsed'}>
+        <stacklayout row={1} visibility={podcast ? 'visible' : 'collapsed'}>
             <!-- the show: a caption, its cover, its name and publisher, a sticker with the counts -->
             <gridlayout columns="148,*" margin="8 16 8 16">
                 <image
@@ -397,7 +413,7 @@
                 margin="8 24 4 24"
                 text={`${lc('episodes_title')} · ${podcast?.episodeCount ?? 0}`.toUpperCase()} />
         </stacklayout>
-        <collectionView bind:this={collectionView} iosOverflowSafeArea={true} items={episodes} row={2} rowHeight={92 * $fontScale} android:paddingBottom={$windowInset.bottom}>
+        <collectionView bind:this={collectionView} id="episodesList" iosOverflowSafeArea={true} items={episodes} row={2} rowHeight={92 * $fontScale} android:paddingBottom={$windowInset.bottom}>
             <Template let:item>
                 <gridlayout
                     backgroundColor={isEInk ? (item.selected ? 'black' : 'white') : item.selected ? colorPrimaryContainer : colorSurfaceContainer}
@@ -440,21 +456,5 @@
                 </gridlayout>
             </Template>
         </collectionView>
-        <!-- the buttons float over the header: back on the left, the other actions on the right -->
-        <gridlayout columns="auto,*,auto,auto,auto" margin={`${$windowInset.top + 8} 16 0 16`} verticalAlignment="top">
-            <RoundButton accessibilityLabel={lc('back')} icon={BACK_ICON} on:tap={onGoBack} />
-            <RoundButton accessibilityLabel={lc('search')} col={2} icon="lucide-search" margin="0 8 0 0" on:tap={() => search.showSearch()} />
-            <RoundButton accessibilityLabel={lc('refresh')} col={3} icon="lucide-refresh-cw" margin="0 8 0 0" opacity={refreshing ? 0.5 : 1} on:tap={refresh} />
-            <RoundButton accessibilityLabel={lc('options')} col={4} icon="lucide-ellipsis-vertical" on:tap={showOptions} />
-        </gridlayout>
-        <!-- the filter field of the episodes replaces the buttons while it is open -->
-        <CActionBar {onGoBack} title="" visibility={showSearch ? 'visible' : 'collapse'}>
-            <ActionBarSearch bind:this={search} slot="center" refresh={onSearch} bind:visible={showSearch} />
-        </CActionBar>
-        {#if nbSelected > 0}
-            <CActionBar forceCanGoBack={true} onGoBack={unselectAll} title={l('selected', nbSelected)} titleProps={{ maxLines: 1, autoFontSize: true }}>
-                <mdbutton class="actionBarButton lucide" text="lucide-ellipsis-vertical" variant="text" on:tap={showSelectedOptions} />
-            </CActionBar>
-        {/if}
     </gridlayout>
-</page>
+</appPage>

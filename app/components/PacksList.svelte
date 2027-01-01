@@ -4,19 +4,19 @@
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { openFilePicker } from '@nativescript-community/ui-document-picker';
     import { createNativeAttributedString } from '@nativescript-community/ui-label';
-    import { confirm } from '@nativescript-community/ui-dialogs';
+    import type { AppBarSearchEventData } from '@nativescript-community/ui-appbar';
+    import { confirm, prompt } from '@nativescript-community/ui-dialogs';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { showPopover } from '@nativescript-community/ui-popover/svelte';
     import { AnimationDefinition, Application, ApplicationSettings, EventData, Frame, NavigatedData, ObservableArray, Page, Screen, Utils, View } from '@nativescript/core';
     import { AndroidActivityBackPressedEventData } from '@nativescript/core/application/application-interfaces';
-    import { throttle } from '@nativescript/core/utils';
+    import { debounce, throttle } from '@nativescript/core/utils';
     import { showError } from '@shared/utils/showError';
     import { fade, goBack, showModal } from '@shared/utils/svelte/ui';
     import { filesize } from 'filesize';
     import { onDestroy, onMount } from 'svelte';
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import CActionBar from '@shared/components/CActionBar.svelte';
     import SelectedIndicator from '~/components/common/SelectedIndicator.svelte';
     import { l, lc } from '~/helpers/locale';
     import { colorTheme, isEInk, onThemeChanged } from '~/helpers/theme';
@@ -65,7 +65,6 @@
     } from '~/variables';
 
     import { request } from '@nativescript-community/perms';
-    import ActionBarSearch from '@shared/components/ActionBarSearch.svelte';
     import IconButton from '@shared/components/IconButton.svelte';
     import { getBGServiceInstance } from '~/services/BgService';
     import { importService } from '~/services/importservice';
@@ -73,9 +72,9 @@
     import { getCookiePoints } from '~/utils/cookie';
     import { isGrownUpsProtected } from '~/services/security';
     import { prefs } from '~/services/preferences';
-    import { showActionMenu, showChoiceMenu } from '~/utils/menu';
-    import EditNameActionBar from '~/components/common/EditNameActionBar.svelte';
-    import RoundButton from '~/components/common/RoundButton.svelte';
+    import { getMenuAnchor, showActionMenu, showChoiceMenu } from '~/utils/menu';
+    import ScreenBar from '~/components/common/ScreenBar.svelte';
+    import { BACK_ICON } from '~/utils/icons';
     import type { GrownUpsAction } from '~/components/GrownUpsSheet.svelte';
     import { showSettings as showSettingsAfterGate } from '~/utils/ui/index.common';
     import { formatDuration } from '~/helpers/formatter';
@@ -133,21 +132,7 @@
     $: updateTitle(folder);
 
     function updateTitle(folder) {
-        title = folder
-            ? createNativeAttributedString({
-                  spans: [
-                      {
-                          fontFamily: $fonts.mdi,
-                          fontSize: 24,
-                          color: folder.color || colorOutline,
-                          text: 'mdi-folder  '
-                      },
-                      {
-                          text: folder.name
-                      }
-                  ]
-              })
-            : lc('my_stories');
+        title = folder ? folder.name : lc('my_stories');
     }
 
     let packs: ObservableArray<Item> = null;
@@ -156,20 +141,18 @@
     let showNoPack = false;
     let page: NativeViewElementNode<Page>;
     let collectionView: NativeViewElementNode<CollectionView>;
-    let search: ActionBarSearch;
+    let screenBar: ScreenBar;
 
     const stepIndex = 1;
 
-    let showSearch = false;
     let lastRefreshFilter = null;
-    let editingTitle = false;
 
     let loading = false;
 
     const colWidth = null;
     let viewStyle: ViewStyle = ApplicationSettings.getString('packs_list_view_style', 'card') as ViewStyle;
 
-    $: if (nbSelected > 0) search.unfocusSearch();
+    $: if (nbSelected > 0) Utils.dismissSoftInput();
     $: condensed = viewStyle === 'condensed';
 
     async function refresh(force = true, filter?: string) {
@@ -632,18 +615,28 @@
         }
     }, 500);
     function onGoBack(data) {
-        if (editingTitle) {
-            if (data) {
-                data.cancel = true;
-            }
-            editingTitle = false;
+        if (screenBar?.closeSearch()) {
+            data.cancel = true;
         }
     }
     function actionBarOnGoBack() {
-        if (showSearch) {
-            search.hideSearch();
-        } else if (Frame.topmost().canGoBack()) {
+        if (nbSelected > 0) {
+            unselectAll();
+        } else if (!screenBar?.closeSearch() && Frame.topmost().canGoBack()) {
             goBack();
+        }
+    }
+    // the native search of the bar: the list is filtered once the typing stops
+    const onSearchChange = debounce((event: AppBarSearchEventData) => refresh(false, event.text?.length >= 2 ? event.text : null), 500);
+    async function renameFolder() {
+        try {
+            const result = await prompt({ defaultText: folder.name, okButtonText: lc('save'), cancelButtonText: lc('cancel'), title: lc('name') });
+            if (result?.result && result.text?.length) {
+                await folder.save({ name: result.text });
+                folder = folder; //for svelte to pick up change
+            }
+        } catch (error) {
+            showError(error);
         }
     }
 
@@ -705,7 +698,7 @@
     async function selectViewStyle(event) {
         try {
             const id = await showChoiceMenu(
-                event.object as View,
+                getMenuAnchor(event.object),
                 [
                     { id: 'card', title: lc('card'), icon: 'lucide-layout-grid' },
                     { id: 'expanded', title: lc('expanded'), icon: 'lucide-rows-3' },
@@ -935,7 +928,7 @@
         ];
         return showActionMenu({
             options,
-            anchor: event.object,
+            anchor: getMenuAnchor(event.object),
             onClose: async (item) => {
                 try {
                     switch (item.id) {
@@ -1005,7 +998,7 @@
         try {
             const ColorPickerView = (await import('~/components/common/ColorPickerView.svelte')).default;
             // const result: any = await showModal({ page: Settings, fullscreen: true, props: { position } });
-            const anchorView = event.object as View;
+            const anchorView = getMenuAnchor(event.object);
             const color: string = await showPopover({
                 backgroundColor: colorSurfaceContainer,
                 vertPos: VerticalPosition.BELOW,
@@ -1100,17 +1093,39 @@
     }
 </script>
 
-<page
+<appPage
     bind:this={page}
     id="packList"
-    actionBarHidden={true}
     on:navigatedTo={onNavigatedTo}
-    on:navigatingFrom={() => search.unfocusSearch()}
+    on:navigatingFrom={() => Utils.dismissSoftInput()}
     on:layoutChanged={onLayoutChanged}
     on:loaded={(e) => __IOS__ && updateTitle(folder)}>
+    <ScreenBar
+        bind:this={screenBar}
+        backIcon={nbSelected > 0 ? 'lucide-x' : BACK_ICON}
+        canGoBack={nbSelected > 0 || !!folder}
+        onBack={actionBarOnGoBack}
+        scrollTargetId="packsList"
+        searchable={nbSelected === 0}
+        subtitle={null}
+        title={nbSelected > 0 ? l('selected', nbSelected) : title}
+        on:searchCancel={() => refresh(false, null)}
+        on:searchChange={onSearchChange}
+        on:titleTap={() => folder && nbSelected === 0 && renameFolder()}>
+        {#if nbSelected > 0}
+            <appBarItem class="screenBarIcon" icon="font://lucide-ellipsis-vertical" text={lc('options')} on:tap={showSelectedOptions} />
+        {:else}
+            {#if folder}
+                <appBarItem class="screenBarIcon" icon="font://lucide-palette" text={lc('folder_color')} on:tap={pickFolderColor} />
+            {/if}
+            <appBarItem class="screenBarIcon" icon="font://lucide-layout-grid" text={lc('look_of_list')} on:tap={selectViewStyle} />
+            <appBarItem class="screenBarIcon" icon={'font://' + (protectedArea ? 'lucide-lock' : 'lucide-menu')} text={lc('grown_ups')} on:tap={throttle(() => openGrownUps(), 500)} />
+        {/if}
+    </ScreenBar>
     <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,auto,*,auto">
         <collectionView
             bind:this={collectionView}
+            id="packsList"
             colWidth="50%"
             height="100%"
             ios:iosOverflowSafeArea={true}
@@ -1206,27 +1221,8 @@
             </flexlayout>
         {/if}
 
-        <CActionBar modalWindow={showSearch} onGoBack={actionBarOnGoBack} onTitleTap={folder ? () => (editingTitle = true) : null} {title}>
-            <mdbutton class="actionBarButton lucide" text="lucide-search" variant="text" on:tap={() => search.showSearch()} />
-            {#if folder}
-                <mdbutton class="actionBarButton lucide" text="lucide-palette" variant="text" on:tap={pickFolderColor} />
-            {/if}
-            <RoundButton accessibilityLabel={lc('look_of_list')} icon="lucide-layout-grid" margin="0 4 0 4" on:tap={selectViewStyle} />
-            <RoundButton accessibilityLabel={lc('grown_ups')} icon={protectedArea ? 'lucide-lock' : 'lucide-menu'} margin="0 8 0 4" tonal={true} on:tap={throttle(() => openGrownUps(), 500)} />
-            <ActionBarSearch bind:this={search} slot="center" {refresh} bind:visible={showSearch} />
-        </CActionBar>
-        <!-- {#if nbSelected > 0} -->
-        {#if nbSelected > 0}
-            <CActionBar forceCanGoBack={true} onGoBack={unselectAll} title={l('selected', nbSelected)} titleProps={{ maxLines: 1, autoFontSize: true }}>
-                <!-- <mdbutton class="actionBarButton" text="mdi-share-variant" variant="text" visibility={nbSelected ? 'visible' : 'collapse'} on:tap={showImageExportPopover} /> -->
-                <mdbutton class="actionBarButton lucide" text="lucide-ellipsis-vertical" variant="text" on:tap={showSelectedOptions} />
-            </CActionBar>
-        {/if}
-        {#if editingTitle}
-            <EditNameActionBar {folder} bind:editingTitle />
-        {/if}
         {#if __IOS__}
             <absolutelayout backgroundColor={colorBackground} height={$windowInset.bottom} row={2} verticalAlignment="bottom" />
         {/if}
     </gridlayout>
-</page>
+</appPage>

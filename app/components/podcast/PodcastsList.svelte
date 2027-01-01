@@ -4,12 +4,10 @@
     import { ObservableArray, Utils } from '@nativescript/core';
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import CActionBar from '@shared/components/CActionBar.svelte';
     import { showError } from '@shared/utils/showError';
     import { closeModal, fade, navigate } from '@shared/utils/svelte/ui';
     import { onDestroy, onMount } from 'svelte';
-    import RoundButton from '~/components/common/RoundButton.svelte';
-    import ScreenHeader from '~/components/common/ScreenHeader.svelte';
+    import ScreenBar from '~/components/common/ScreenBar.svelte';
     import SelectedIndicator from '~/components/common/SelectedIndicator.svelte';
     import { l, lc } from '~/helpers/locale';
     import { isEInk } from '~/helpers/theme';
@@ -258,9 +256,23 @@
 </script>
 
 <frame id="podcasts">
-    <page actionBarHidden={true}>
-        <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,*">
-            <collectionView bind:this={collectionView} iosOverflowSafeArea={true} items={podcasts} row={1} rowHeight={128 * $fontScale} android:paddingBottom={$windowInset.bottom + 80}>
+    <appPage>
+        <ScreenBar
+            modal={true}
+            backIcon="lucide-x"
+            backLabel={lc('close')}
+            onBack={onGoBack}
+            scrollTargetId="podcastsList"
+            subtitle={nbSelected > 0 ? null : lc('your_shows')}
+            title={nbSelected > 0 ? l('selected', nbSelected) : lc('podcasts')}>
+            {#if nbSelected > 0}
+                <appBarItem class="screenBarIcon" icon="font://lucide-ellipsis-vertical" text={lc('options')} on:tap={showSelectedOptions} />
+            {:else}
+                <appBarItem class="screenBarIcon" icon="font://lucide-refresh-cw" isEnabled={!refreshing} text={lc('refresh')} on:tap={refreshAll} />
+            {/if}
+        </ScreenBar>
+        <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right}>
+            <collectionView bind:this={collectionView} id="podcastsList" iosOverflowSafeArea={true} items={podcasts} rowHeight={128 * $fontScale} android:paddingBottom={$windowInset.bottom + 80}>
                 <Template let:item>
                     <gridlayout
                         backgroundColor={item.selected ? colorPrimaryContainer : isEInk ? 'white' : colorSurfaceContainer}
@@ -304,20 +316,11 @@
                 </Template>
             </collectionView>
             {#if loaded && podcastCount === 0}
-                <flexlayout flexDirection="column" horizontalAlignment="center" paddingLeft={16} paddingRight={16} row={1} verticalAlignment="center" width="80%" transition:fade={{ duration: 200 }}>
+                <flexlayout flexDirection="column" horizontalAlignment="center" paddingLeft={16} paddingRight={16} verticalAlignment="center" width="80%" transition:fade={{ duration: 200 }}>
                     <label color={colorOnSurfaceVariant} fontSize={19} text={lc('no_podcast_yet')} textAlignment="center" textWrap={true} />
                 </flexlayout>
             {/if}
-            <mdbutton class="fab lucide" horizontalAlignment="right" marginBottom={$windowInset.bottom + 16} row={1} text="lucide-plus" verticalAlignment="bottom" on:tap={showAddOptions} />
-            <!-- header: close and refresh on a row, then the title as in the design -->
-            <ScreenHeader backIcon="lucide-x" backLabel={lc('close')} marginTop={$windowInset.top} onBack={onGoBack} subtitle={lc('your_shows')} title={lc('podcasts')}>
-                <RoundButton accessibilityLabel={lc('refresh')} icon="lucide-refresh-cw" opacity={refreshing ? 0.5 : 1} on:tap={refreshAll} />
-            </ScreenHeader>
-            {#if nbSelected > 0}
-                <CActionBar forceCanGoBack={true} onGoBack={unselectAll} title={l('selected', nbSelected)} titleProps={{ maxLines: 1, autoFontSize: true }}>
-                    <mdbutton class="actionBarButton lucide" text="lucide-ellipsis-vertical" variant="text" on:tap={showSelectedOptions} />
-                </CActionBar>
-            {/if}
+            <mdbutton class="fab lucide" horizontalAlignment="right" marginBottom={$windowInset.bottom + 16} text="lucide-plus" verticalAlignment="bottom" on:tap={showAddOptions} />
         </gridlayout>
-    </page>
+    </appPage>
 </frame>

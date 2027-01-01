@@ -4,6 +4,7 @@ import { lc } from '@nativescript-community/l';
 import { installMixins as installUIMixins } from '@nativescript-community/systemui';
 import { WebViewTraceCategory } from '@nativescript-community/ui-webview';
 import { overrideSpanAndFormattedString } from '@nativescript-community/text';
+import { register as registerAppBar } from '@nativescript-community/ui-appbar/svelte';
 import SwipeMenuElement from '@nativescript-community/ui-collectionview-swipemenu/svelte';
 import CollectionViewElement from '@nativescript-community/ui-collectionview/svelte';
 import { initialize } from '@nativescript-community/ui-image';
@@ -98,6 +99,7 @@ try {
     registerNativeViewElement('awebview', () => require('@nativescript-community/ui-webview').AWebView);
     registerNativeViewElement('checkbox', () => require('@nativescript-community/ui-checkbox').CheckBox);
     registerNativeViewElement('lottie', () => require('@nativescript-community/ui-lottie').LottieView);
+    registerAppBar();
     CollectionViewElement.register();
     SwipeMenuElement.register();
     PagerElement.register();

@@ -414,3 +414,10 @@ textfield,
 .lucide {
     font-family: lucide;
 }
+
+// the glyphs of the native app bar (ScreenBar.svelte): the buttons take the css font of their item
+.screenBarIcon {
+    @extend .lucide;
+    color: var(--colorOnBackground);
+    font-size: 24;
+}

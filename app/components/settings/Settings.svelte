@@ -16,8 +16,7 @@
     import ListItemAutoSize from '@shared/components/ListItemAutoSize.svelte';
     import { goBack } from '@shared/utils/svelte/ui';
     import { syncObservableArray } from '~/utils/observableArray';
-    import RoundButton from '~/components/common/RoundButton.svelte';
-    import ScreenHeader from '~/components/common/ScreenHeader.svelte';
+    import ScreenBar from '~/components/common/ScreenBar.svelte';
     import SettingsRow from '~/components/settings/SettingsRow.svelte';
     import { getLocaleDisplayName, l, lc, onLanguageChanged, selectLanguage, slc } from '~/helpers/locale';
     import { enableBiometricLock, isBiometricAvailable, isBiometricLockEnabled, isParentalGateEnabled, verifyBiometric } from '~/services/security';
@@ -1076,15 +1075,20 @@
     onColorThemeChanged(refreshCollectionView);
 </script>
 
-<page bind:this={page} id={title || $slc('settings.title')} actionBarHidden={true}>
-    <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,*">
+<appPage bind:this={page} id={title || $slc('settings.title')}>
+    <ScreenBar onBack={() => goBack()} scrollTargetId="settingsList" title={title || $slc('settings.title')}>
+        {#each actionBarButtons as button}
+            <appBarItem class="screenBarIcon" icon={'font://' + button.icon} text={button.id} on:tap={(event) => onTap({ id: button.id }, event)} />
+        {/each}
+    </ScreenBar>
+    <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right}>
         <collectionview
             bind:this={collectionView}
+            id="settingsList"
             accessibilityValue="settingsCV"
             itemTemplateSelector={selectTemplate}
             {items}
             {reorderEnabled}
-            row={1}
             android:paddingBottom={windowInsetBottom + bottomOffset}>
             <Template key="header" let:item>
                 <gridlayout rows="auto,auto">
@@ -1180,11 +1184,5 @@
                 <ListItemAutoSize {...getRowProps(index, items)} fontSize={20} item={{ ...item, subtitle: getDescription(item) }} on:tap={(event) => onTap(item, event)}></ListItemAutoSize>
             </Template>
         </collectionview>
-        <!-- header: back (and the actions) on a row, then the title as in the design -->
-        <ScreenHeader marginTop={$windowInset.top} onBack={() => goBack()} title={title || $slc('settings.title')}>
-            {#each actionBarButtons as button}
-                <RoundButton accessibilityLabel={button.id} icon={button.icon} margin="0 0 0 8" on:tap={(event) => onTap({ id: button.id }, event)} />
-            {/each}
-        </ScreenHeader>
     </gridlayout>
-</page>
+</appPage>
